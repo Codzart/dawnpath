@@ -1,0 +1,397 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ============================================================
+   DAWNPATH.SOLAR — Pre-dawn Intelligence Design Tokens
+   Brand: pre-dawn horizon, first-light clarity, golden path
+   ============================================================ */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans-stack);
+  --font-serif: var(--font-serif-stack);
+  --font-mono: var(--font-mono-stack);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Dawn brand palette */
+  --color-dawn-void: var(--dawn-void);
+  --color-dawn-night: var(--dawn-night);
+  --color-dawn-deep: var(--dawn-deep);
+  --color-dawn-panel: var(--dawn-panel);
+  --color-dawn-panel-2: var(--dawn-panel-2);
+  --color-dawn-border: var(--dawn-border);
+  --color-dawn-line: var(--dawn-line);
+  --color-dawn-cyan: var(--dawn-cyan);
+  --color-dawn-gold: var(--dawn-gold);
+  --color-dawn-amber: var(--dawn-amber);
+  --color-dawn-ivory: var(--dawn-ivory);
+  --color-dawn-muted: var(--dawn-muted);
+  --color-dawn-success: var(--dawn-success);
+  --color-dawn-danger: var(--dawn-danger);
+  --color-dawn-warning: var(--dawn-warning);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.75rem;
+
+  /* Font stacks */
+  --font-sans-stack: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif-stack: "Fraunces", ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Brand: pre-dawn horizon */
+  --dawn-void: #041018;
+  --dawn-night: #071827;
+  --dawn-deep: #0a2030;
+  --dawn-panel: rgba(8, 28, 43, 0.82);
+  --dawn-panel-2: rgba(11, 38, 57, 0.72);
+  --dawn-border: rgba(255, 255, 255, 0.12);
+  --dawn-line: rgba(120, 220, 255, 0.42);
+  --dawn-cyan: #16c8f3;
+  --dawn-gold: #f5b642;
+  --dawn-amber: #ffcc68;
+  --dawn-ivory: #f4efe5;
+  --dawn-muted: #9fb2c2;
+  --dawn-success: #49d38a;
+  --dawn-danger: #ff6b5f;
+  --dawn-warning: #ffcc68;
+
+  /* Map brand → shadcn tokens (light theme intentionally mirrors pre-dawn dark) */
+  --background: #041018;
+  --foreground: #f4efe5;
+  --card: #071827;
+  --card-foreground: #f4efe5;
+  --popover: #071827;
+  --popover-foreground: #f4efe5;
+  --primary: #f5b642;
+  --primary-foreground: #041018;
+  --secondary: #0b2639;
+  --secondary-foreground: #f4efe5;
+  --muted: #0b2639;
+  --muted-foreground: #9fb2c2;
+  --accent: #0e2f44;
+  --accent-foreground: #f4efe5;
+  --destructive: #ff6b5f;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.08);
+  --ring: #f5b642;
+
+  --chart-1: #f5b642; /* gold */
+  --chart-2: #16c8f3; /* cyan */
+  --chart-3: #49d38a; /* success */
+  --chart-4: #ffcc68; /* amber */
+  --chart-5: #ff6b5f; /* danger */
+
+  --sidebar: #071827;
+  --sidebar-foreground: #f4efe5;
+  --sidebar-primary: #f5b642;
+  --sidebar-primary-foreground: #041018;
+  --sidebar-accent: #0b2639;
+  --sidebar-accent-foreground: #f4efe5;
+  --sidebar-border: rgba(255, 255, 255, 0.10);
+  --sidebar-ring: #f5b642;
+}
+
+.dark {
+  /* Same pre-dawn palette for both modes (brand is intentionally dark) */
+  --background: #041018;
+  --foreground: #f4efe5;
+  --card: #071827;
+  --card-foreground: #f4efe5;
+  --popover: #071827;
+  --popover-foreground: #f4efe5;
+  --primary: #f5b642;
+  --primary-foreground: #041018;
+  --secondary: #0b2639;
+  --secondary-foreground: #f4efe5;
+  --muted: #0b2639;
+  --muted-foreground: #9fb2c2;
+  --accent: #0e2f44;
+  --accent-foreground: #f4efe5;
+  --destructive: #ff6b5f;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.08);
+  --ring: #f5b642;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    background-color: var(--dawn-void);
+    color: var(--dawn-ivory);
+    font-feature-settings: "ss01", "cv11", "cv02";
+  }
+
+  ::selection {
+    background: rgba(245, 182, 66, 0.28);
+    color: var(--dawn-ivory);
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--dawn-void);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(120, 220, 255, 0.18);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(120, 220, 255, 0.32);
+  }
+}
+
+@layer utilities {
+  /* Glass panel */
+  .dawn-glass {
+    background: var(--dawn-panel);
+    backdrop-filter: blur(14px) saturate(120%);
+    -webkit-backdrop-filter: blur(14px) saturate(120%);
+    border: 1px solid var(--dawn-border);
+  }
+  .dawn-glass-2 {
+    background: var(--dawn-panel-2);
+    backdrop-filter: blur(10px) saturate(120%);
+    -webkit-backdrop-filter: blur(10px) saturate(120%);
+    border: 1px solid var(--dawn-border);
+  }
+
+  /* Dawn horizon glow backgrounds */
+  .dawn-horizon {
+    background:
+      radial-gradient(120% 80% at 50% 0%, rgba(245, 182, 66, 0.12) 0%, transparent 45%),
+      radial-gradient(90% 60% at 80% 20%, rgba(22, 200, 243, 0.08) 0%, transparent 50%),
+      linear-gradient(180deg, #041018 0%, #071827 55%, #041018 100%);
+  }
+  .dawn-horizon-soft {
+    background:
+      radial-gradient(80% 50% at 50% 100%, rgba(245, 182, 66, 0.10) 0%, transparent 60%),
+      radial-gradient(60% 40% at 20% 80%, rgba(22, 200, 243, 0.06) 0%, transparent 55%),
+      linear-gradient(180deg, #041018 0%, #071827 100%);
+  }
+
+  /* Golden path line — animated stroke */
+  .dawn-path-stroke {
+    stroke: var(--dawn-gold);
+    stroke-width: 2;
+    fill: none;
+    filter: drop-shadow(0 0 6px rgba(245, 182, 66, 0.6));
+  }
+
+  /* Eyebrow label */
+  .dawn-eyebrow {
+    font-family: var(--font-sans-stack);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--dawn-cyan);
+  }
+
+  /* Serif headline */
+  .dawn-headline {
+    font-family: var(--font-serif-stack);
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.05;
+  }
+
+  /* Cyan analysis grid background */
+  .dawn-grid-bg {
+    background-image:
+      linear-gradient(rgba(120, 220, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(120, 220, 255, 0.06) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  /* Gold underline accent */
+  .dawn-underline-gold {
+    background-image: linear-gradient(90deg, transparent, var(--dawn-gold), transparent);
+    background-size: 100% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    padding-bottom: 0.25rem;
+  }
+
+  /* Glow ring for active CTA */
+  .dawn-glow-gold {
+    box-shadow:
+      0 0 0 1px rgba(245, 182, 66, 0.4),
+      0 8px 32px rgba(245, 182, 66, 0.25),
+      0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+  .dawn-glow-cyan {
+    box-shadow:
+      0 0 0 1px rgba(22, 200, 243, 0.4),
+      0 8px 32px rgba(22, 200, 243, 0.18),
+      0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Animated dawn shimmer for hero paths */
+  @keyframes dawn-flow {
+    0% { stroke-dashoffset: 240; }
+    100% { stroke-dashoffset: 0; }
+  }
+  .dawn-flow {
+    stroke-dasharray: 6 10;
+    animation: dawn-flow 6s linear infinite;
+  }
+
+  @keyframes dawn-pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+  .dawn-pulse {
+    animation: dawn-pulse 2.4s ease-in-out infinite;
+  }
+
+  @keyframes dawn-rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .dawn-rise {
+    animation: dawn-rise 0.6s ease-out both;
+  }
+
+  /* ============================================================
+     Leaflet map — dawn-tinted theming
+     ============================================================ */
+  .dawn-leaflet-container {
+    background: #041018;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    position: relative;
+    z-index: 0;
+  }
+  /* Invert + hue-shift OSM tiles into the pre-dawn palette */
+  .dawn-leaflet-container .leaflet-tile-pane {
+    filter: invert(0.92) hue-rotate(175deg) saturate(0.55) brightness(0.78) contrast(1.05);
+  }
+  .dawn-leaflet-container .leaflet-control-zoom a {
+    background: rgba(8, 28, 43, 0.92) !important;
+    color: #f4efe5 !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+  }
+  .dawn-leaflet-container .leaflet-control-zoom a:hover {
+    background: rgba(11, 38, 57, 0.95) !important;
+    color: #f5b642 !important;
+  }
+  .dawn-leaflet-container .leaflet-control-attribution {
+    background: rgba(4, 16, 24, 0.78) !important;
+    color: #9fb2c2 !important;
+    font-size: 9px !important;
+    padding: 2px 6px !important;
+  }
+  .dawn-leaflet-container .leaflet-control-attribution a {
+    color: #16c8f3 !important;
+  }
+  .dawn-leaflet-container .leaflet-popup-content-wrapper {
+    background: rgba(8, 28, 43, 0.95) !important;
+    color: #f4efe5 !important;
+    border: 1px solid rgba(245, 182, 66, 0.3) !important;
+    border-radius: 8px !important;
+  }
+  .dawn-leaflet-container .leaflet-popup-tip {
+    background: rgba(8, 28, 43, 0.95) !important;
+  }
+  .dawn-leaflet-container .leaflet-tooltip {
+    background: rgba(8, 28, 43, 0.95) !important;
+    color: #f4efe5 !important;
+    border: 1px solid rgba(120, 220, 255, 0.3) !important;
+    border-radius: 6px !important;
+    font-size: 11px !important;
+  }
+  /* Animated dashed dawn path on the map */
+  .dawn-leaflet-path {
+    animation: dawn-leaflet-dash 4s linear infinite;
+  }
+  @keyframes dawn-leaflet-dash {
+    to { stroke-dashoffset: -28; }
+  }
+
+  /* Print styles for lead packet PDF */
+  @media print {
+    .no-print { display: none !important; }
+    .print-page {
+      page-break-after: always;
+      break-after: page;
+    }
+    .print-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    body { background: white !important; color: black !important; }
+    .dawn-glass, .dawn-glass-2 {
+      background: white !important;
+      border-color: #ddd !important;
+      backdrop-filter: none !important;
+      break-inside: avoid;
+    }
+    .dawn-horizon, .dawn-horizon-soft {
+      background: white !important;
+    }
+    .dawn-grid-bg { background-image: none !important; }
+    .text-dawn-ivory { color: #041018 !important; }
+    .text-dawn-gold { color: #8a5a00 !important; }
+    .text-dawn-cyan { color: #0a5a7a !important; }
+    .text-dawn-muted { color: #4a5560 !important; }
+    .text-dawn-success { color: #1f6a3a !important; }
+    .text-dawn-warning { color: #8a5a00 !important; }
+    .text-dawn-danger { color: #8a1a14 !important; }
+    .border-dawn-border { border-color: #ddd !important; }
+    .bg-dawn-night\/40, .bg-dawn-night\/50, .bg-dawn-night\/60,
+    .bg-dawn-night\/80, .bg-dawn-void {
+      background: #f6f7f8 !important;
+    }
+    .bg-white\/5, .bg-white\/8 { background: transparent !important; }
+    .dawn-glow-gold, .dawn-glow-cyan { box-shadow: none !important; }
+    svg .dawn-flow { animation: none !important; }
+  }
+}

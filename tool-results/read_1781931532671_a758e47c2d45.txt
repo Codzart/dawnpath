@@ -1,0 +1,853 @@
+     1→import { NextRequest, NextResponse } from "next/server";
+     2→import { db } from "@/lib/db";
+     3→import {
+     4→  scoreLead,
+     5→  decideRoute,
+     6→  type Scenario,
+     7→  type ScoringResult,
+     8→  type RouteDecision,
+     9→  type PartnerForRouting,
+    10→  type LeadInput,
+    11→} from "@/lib/scoring";
+    12→import crypto from "node:crypto";
+    13→
+    14→function hashPassword(password: string): string {
+    15→  return crypto.createHash("sha256").update(password).digest("hex");
+    16→}
+    17→
+    18→function generatePublicId(seed: number): string {
+    19→  const d = new Date();
+    20→  // Vary the date slightly per lead so IDs differ even within a single
+    21→  // seeding pass.
+    22→  d.setUTCMinutes(d.getUTCMinutes() - seed);
+    23→  const ymd =
+    24→    `${d.getUTCFullYear()}` +
+    25→    `${String(d.getUTCMonth() + 1).padStart(2, "0")}` +
+    26→    `${String(d.getUTCDate()).padStart(2, "0")}`;
+    27→  const rand = crypto
+    28→    .createHash("md5")
+    29→    .update(`${seed}-${Math.random()}`)
+    30→    .digest("hex")
+    31→    .slice(0, 6);
+    32→  return `DPL-${ymd}-${rand}`;
+    33→}
+    34→
+    35→interface PartnerSeed {
+    36→  name: string;
+    37→  partnerType: string;
+    38→  territory: string;
+    39→  email: string;
+    40→  loginEmail: string;
+    41→  autoRouteEnabled: boolean;
+    42→  autoRouteIfAbove: number;
+    43→  acceptedScenarios: Scenario[];
+    44→}
+    45→
+    46→const PARTNER_SEEDS: PartnerSeed[] = [
+    47→  {
+    48→    name: "Veridian Energy Partners",
+    49→    partnerType: "commercial_ci",
+    50→    territory: "TX, OK, LA",
+    51→    email: "ops@veridian-energy.com",
+    52→    loginEmail: "ops@veridian-energy.com",
+    53→    autoRouteEnabled: true,
+    54→    autoRouteIfAbove: 75,
+    55→    acceptedScenarios: ["warehouse", "commercial"],
+    56→  },
+    57→  {
+    58→    name: "Helios C&I Solutions",
+    59→    partnerType: "commercial_ci",
+    60→    territory: "CA, NV, AZ",
+    61→    email: "hello@helios-ci.com",
+    62→    loginEmail: "hello@helios-ci.com",
+    63→    autoRouteEnabled: true,
+    64→    autoRouteIfAbove: 80,
+    65→    acceptedScenarios: ["warehouse", "commercial"],
+    66→  },
+    67→  {
+    68→    name: "Summit Residential Solar",
+    69→    partnerType: "residential_installer",
+    70→    territory: "TX, CO",
+    71→    email: "contact@summit-residential.com",
+    72→    loginEmail: "contact@summit-residential.com",
+    73→    autoRouteEnabled: true,
+    74→    autoRouteIfAbove: 70,
+    75→    acceptedScenarios: ["residential"],
+    76→  },
+    77→  {
+    78→    name: "NorthRidge Multi-Family Solar",
+    79→    partnerType: "multi_unit_partner",
+    80→    territory: "OR, WA, CA",
+    81→    email: "projects@northridge-mfu.com",
+    82→    loginEmail: "projects@northridge-mfu.com",
+    83→    autoRouteEnabled: true,
+    84→    autoRouteIfAbove: 78,
+    85→    acceptedScenarios: ["multi_unit"],
+    86→  },
+    87→  {
+    88→    name: "Aurora Lightweight Solar",
+    89→    partnerType: "specialty_lightweight",
+    90→    territory: "National",
+    91→    email: "engineering@aurora-lightweight.com",
+    92→    loginEmail: "engineering@aurora-lightweight.com",
+    93→    autoRouteEnabled: true,
+    94→    autoRouteIfAbove: 85,
+    95→    acceptedScenarios: ["warehouse", "commercial", "multi_unit"],
+    96→  },
+    97→  {
+    98→    name: "Cedar Carports & EV",
+    99→    partnerType: "carport_ev_storage",
+   100→    territory: "TX, FL, GA",
+   101→    email: "estimates@cedar-carports.com",
+   102→    loginEmail: "estimates@cedar-carports.com",
+   103→    autoRouteEnabled: false,
+   104→    autoRouteIfAbove: 80,
+   105→    acceptedScenarios: ["warehouse", "commercial"],
+   106→  },
+   107→];
+   108→
+   109→interface LeadSeed {
+   110→  // Identity
+   111→  rawQuery: string;
+   112→  scenario: Scenario;
+   113→  source: string;
+   114→  // Contact
+   115→  contactName: string;
+   116→  contactEmail: string;
+   117→  contactPhone: string;
+   118→  contactRole?: string;
+   119→  consentToContact: boolean;
+   120→  consentToRoute: boolean;
+   121→  // Property
+   122→  propertyName: string;
+   123→  address: string;
+   124→  city: string;
+   125→  state: string;
+   126→  postalCode: string;
+   127→  country: string;
+   128→  lat: number;
+   129→  lng: number;
+   130→  // Property attributes
+   131→  propertyType: string;
+   132→  roofType: string;
+   133→  yearBuilt: number;
+   134→  buildingSqft: number;
+   135→  lotSqft: number;
+   136→  estimatedRoofAreaSqft: number;
+   137→  estimatedUsableAreaSqft: number;
+   138→  estimatedSolarKwdc: number;
+   139→  estimatedAnnualKwh: number;
+   140→  estimatedAnnualValue: number;
+   141→  estimatedCarbonOffsetTons: number;
+   142→  priorSolarAttempt: boolean;
+   143→  // Blockers
+   144→  blockerRoofWeight: boolean;
+   145→  blockerStructural: boolean;
+   146→  blockerRacking: boolean;
+   147→  blockerCrane: boolean;
+   148→  blockerMembrane: boolean;
+   149→  blockerShade: boolean;
+   150→  // Override status + assigned partner name (manual override; if undefined and
+   151→  // decideRoute auto-routes, status=auto_routed)
+   152→  overrideStatus?:
+   153→    | "review_hold"
+   154→    | "auto_routed"
+   155→    | "routed"
+   156→    | "qualified"
+   157→    | "disqualified"
+   158→    | "in_progress"
+   159→    | "proposal_submitted"
+   160→    | "won";
+   161→  overridePartnerName?: string;
+   162→}
+   163→
+   164→const LEAD_SEEDS: LeadSeed[] = [
+   165→  // 1 — Warehouse, TX, auto_routed → Veridian
+   166→  {
+   167→    rawQuery: "1200 Logistics Pkwy, Dallas, TX 75247",
+   168→    scenario: "warehouse",
+   169→    source: "website",
+   170→    contactName: "Marcus Reilly",
+   171→    contactEmail: "m.reilly@innovatech-logistics.com",
+   172→    contactPhone: "+1 512-555-0142",
+   173→    contactRole: "Facilities Director",
+   174→    consentToContact: true,
+   175→    consentToRoute: true,
+   176→    propertyName: "Innovatech Logistics Center",
+   177→    address: "1200 Logistics Pkwy",
+   178→    city: "Dallas",
+   179→    state: "TX",
+   180→    postalCode: "75247",
+   181→    country: "US",
+   182→    lat: 32.7934,
+   183→    lng: -96.8055,
+   184→    propertyType: "Industrial / Warehouse",
+   185→    roofType: "TPO Low-Slope Membrane",
+   186→    yearBuilt: 2014,
+   187→    buildingSqft: 80000,
+   188→    lotSqft: 192000,
+   189→    estimatedRoofAreaSqft: 73600,
+   190→    estimatedUsableAreaSqft: 57000,
+   191→    estimatedSolarKwdc: 570,
+   192→    estimatedAnnualKwh: 826500,
+   193→    estimatedAnnualValue: 99180,
+   194→    estimatedCarbonOffsetTons: 570,
+   195→    priorSolarAttempt: false,
+   196→    blockerRoofWeight: false,
+   197→    blockerStructural: false,
+   198→    blockerRacking: false,
+   199→    blockerCrane: false,
+   200→    blockerMembrane: false,
+   201→    blockerShade: false,
+   202→  },
+   203→  // 2 — Residential, CO, auto_routed → Summit
+   204→  {
+   205→    rawQuery: "45 Maple Court, Boulder, CO 80302",
+   206→    scenario: "residential",
+   207→    source: "referral",
+   208→    contactName: "Emily Carter",
+   209→    contactEmail: "emily.carter@gmail.com",
+   210→    contactPhone: "+1 303-555-0123",
+   211→    consentToContact: true,
+   212→    consentToRoute: true,
+   213→    propertyName: "Carter Estate",
+   214→    address: "45 Maple Court",
+   215→    city: "Boulder",
+   216→    state: "CO",
+   217→    postalCode: "80302",
+   218→    country: "US",
+   219→    lat: 40.015,
+   220→    lng: -105.2705,
+   221→    propertyType: "Single-Family Detached",
+   222→    roofType: "Asphalt Shingle",
+   223→    yearBuilt: 2011,
+   224→    buildingSqft: 8500,
+   225→    lotSqft: 25000,
+   226→    estimatedRoofAreaSqft: 7800,
+   227→    estimatedUsableAreaSqft: 7000,
+   228→    estimatedSolarKwdc: 70,
+   229→    estimatedAnnualKwh: 101500,
+   230→    estimatedAnnualValue: 24360,
+   231→    estimatedCarbonOffsetTons: 70,
+   232→    priorSolarAttempt: false,
+   233→    blockerRoofWeight: false,
+   234→    blockerStructural: false,
+   235→    blockerRacking: false,
+   236→    blockerCrane: false,
+   237→    blockerMembrane: false,
+   238→    blockerShade: false,
+   239→  },
+   240→  // 3 — Multi-Unit, OR, auto_routed → NorthRidge
+   241→  {
+   242→    rawQuery: "1200 Cedar Ave, Portland, OR 97212",
+   243→    scenario: "multi_unit",
+   244→    source: "partner",
+   245→    contactName: "Daniel Osei",
+   246→    contactEmail: "daniel@cedarcommons.com",
+   247→    contactPhone: "+1 503-555-0177",
+   248→    contactRole: "Property Manager",
+   249→    consentToContact: true,
+   250→    consentToRoute: true,
+   251→    propertyName: "Cedar Commons Apartments",
+   252→    address: "1200 Cedar Ave",
+   253→    city: "Portland",
+   254→    state: "OR",
+   255→    postalCode: "97212",
+   256→    country: "US",
+   257→    lat: 45.5318,
+   258→    lng: -122.655,
+   259→    propertyType: "Multi-Family Residential",
+   260→    roofType: "Built-Up Gravel",
+   261→    yearBuilt: 1998,
+   262→    buildingSqft: 36000,
+   263→    lotSqft: 50000,
+   264→    estimatedRoofAreaSqft: 33000,
+   265→    estimatedUsableAreaSqft: 26000,
+   266→    estimatedSolarKwdc: 260,
+   267→    estimatedAnnualKwh: 377000,
+   268→    estimatedAnnualValue: 45240,
+   269→    estimatedCarbonOffsetTons: 260,
+   270→    priorSolarAttempt: false,
+   271→    blockerRoofWeight: false,
+   272→    blockerStructural: false,
+   273→    blockerRacking: false,
+   274→    blockerCrane: false,
+   275→    blockerMembrane: false,
+   276→    blockerShade: false,
+   277→  },
+   278→  // 4 — Warehouse, TX, review_hold (score below 70)
+   279→  {
+   280→    rawQuery: "210 Old Mill Rd, Houston, TX 77040",
+   281→    scenario: "warehouse",
+   282→    source: "phone",
+   283→    contactName: "Sandra Lin",
+   284→    contactEmail: "sandra@oldmillstorage.com",
+   285→    contactPhone: "+1 713-555-0144",
+   286→    consentToContact: true,
+   287→    consentToRoute: true,
+   288→    propertyName: "Old Mill Storage",
+   289→    address: "210 Old Mill Rd",
+   290→    city: "Houston",
+   291→    state: "TX",
+   292→    postalCode: "77040",
+   293→    country: "US",
+   294→    lat: 29.8362,
+   295→    lng: -95.4585,
+   296→    propertyType: "Industrial / Warehouse",
+   297→    roofType: "Modified Bitumen",
+   298→    yearBuilt: 1985,
+   299→    buildingSqft: 12000,
+   300→    lotSqft: 24000,
+   301→    estimatedRoofAreaSqft: 10800,
+   302→    estimatedUsableAreaSqft: 6000,
+   303→    estimatedSolarKwdc: 60,
+   304→    estimatedAnnualKwh: 87000,
+   305→    estimatedAnnualValue: 7000,
+   306→    estimatedCarbonOffsetTons: 60,
+   307→    priorSolarAttempt: false,
+   308→    blockerRoofWeight: false,
+   309→    blockerStructural: false,
+   310→    blockerRacking: false,
+   311→    blockerCrane: false,
+   312→    blockerMembrane: false,
+   313→    blockerShade: false,
+   314→  },
+   315→  // 5 — Commercial, MA, review_hold (missing routing consent)
+   316→  {
+   317→    rawQuery: "75 State St, Boston, MA 02109",
+   318→    scenario: "commercial",
+   319→    source: "website",
+   320→    contactName: "James Whitman",
+   321→    contactEmail: "jwhitman@meridian-boston.com",
+   322→    contactPhone: "+1 617-555-0150",
+   323→    contactRole: "Building Owner",
+   324→    consentToContact: true,
+   325→    consentToRoute: false,
+   326→    propertyName: "Meridian Commerce Center",
+   327→    address: "75 State St",
+   328→    city: "Boston",
+   329→    state: "MA",
+   330→    postalCode: "02109",
+   331→    country: "US",
+   332→    lat: 42.3588,
+   333→    lng: -71.0568,
+   334→    propertyType: "Commercial / Mixed-Use",
+   335→    roofType: "Modified Bitumen",
+   336→    yearBuilt: 2005,
+   337→    buildingSqft: 35000,
+   338→    lotSqft: 52500,
+   339→    estimatedRoofAreaSqft: 31000,
+   340→    estimatedUsableAreaSqft: 24000,
+   341→    estimatedSolarKwdc: 240,
+   342→    estimatedAnnualKwh: 348000,
+   343→    estimatedAnnualValue: 41760,
+   344→    estimatedCarbonOffsetTons: 240,
+   345→    priorSolarAttempt: false,
+   346→    blockerRoofWeight: false,
+   347→    blockerStructural: false,
+   348→    blockerRacking: false,
+   349→    blockerCrane: false,
+   350→    blockerMembrane: false,
+   351→    blockerShade: false,
+   352→  },
+   353→  // 6 — Residential, CO, review_hold (low score)
+   354→  {
+   355→    rawQuery: "12 Birch St, Denver, CO 80205",
+   356→    scenario: "residential",
+   357→    source: "direct",
+   358→    contactName: "Olivia Park",
+   359→    contactEmail: "olivia.park@example.com",
+   360→    contactPhone: "+1 720-555-0119",
+   361→    consentToContact: true,
+   362→    consentToRoute: true,
+   363→    propertyName: "Park Residence",
+   364→    address: "12 Birch St",
+   365→    city: "Denver",
+   366→    state: "CO",
+   367→    postalCode: "80205",
+   368→    country: "US",
+   369→    lat: 39.7619,
+   370→    lng: -104.9617,
+   371→    propertyType: "Single-Family Detached",
+   372→    roofType: "Asphalt Shingle",
+   373→    yearBuilt: 1962,
+   374→    buildingSqft: 1500,
+   375→    lotSqft: 4500,
+   376→    estimatedRoofAreaSqft: 1300,
+   377→    estimatedUsableAreaSqft: 950,
+   378→    estimatedSolarKwdc: 9.5,
+   379→    estimatedAnnualKwh: 13775,
+   380→    estimatedAnnualValue: 1653,
+   381→    estimatedCarbonOffsetTons: 9,
+   382→    priorSolarAttempt: false,
+   383→    blockerRoofWeight: false,
+   384→    blockerStructural: false,
+   385→    blockerRacking: false,
+   386→    blockerCrane: false,
+   387→    blockerMembrane: false,
+   388→    blockerShade: false,
+   389→  },
+   390→  // 7 — Multi-Unit, OR, review_hold (dual structural blocker)
+   391→  {
+   392→    rawQuery: "340 Brookside Dr, Eugene, OR 97401",
+   393→    scenario: "multi_unit",
+   394→    source: "referral",
+   395→    contactName: "Karen Vale",
+   396→    contactEmail: "karen@brookside-mgmt.com",
+   397→    contactPhone: "+1 541-555-0162",
+   398→    contactRole: "HOA President",
+   399→    consentToContact: true,
+   400→    consentToRoute: true,
+   401→    propertyName: "Brookside Apartments",
+   402→    address: "340 Brookside Dr",
+   403→    city: "Eugene",
+   404→    state: "OR",
+   405→    postalCode: "97401",
+   406→    country: "US",
+   407→    lat: 44.0521,
+   408→    lng: -123.0868,
+   409→    propertyType: "Multi-Family Residential",
+   410→    roofType: "Built-Up Gravel",
+   411→    yearBuilt: 1972,
+   412→    buildingSqft: 28000,
+   413→    lotSqft: 40000,
+   414→    estimatedRoofAreaSqft: 25000,
+   415→    estimatedUsableAreaSqft: 18000,
+   416→    estimatedSolarKwdc: 180,
+   417→    estimatedAnnualKwh: 261000,
+   418→    estimatedAnnualValue: 31320,
+   419→    estimatedCarbonOffsetTons: 180,
+   420→    priorSolarAttempt: false,
+   421→    blockerRoofWeight: true,
+   422→    blockerStructural: true,
+   423→    blockerRacking: false,
+   424→    blockerCrane: false,
+   425→    blockerMembrane: false,
+   426→    blockerShade: false,
+   427→  },
+   428→  // 8 — Warehouse, TN, in_progress (Veridian)
+   429→  {
+   430→    rawQuery: "9500 Distribution Way, Memphis, TN 38118",
+   431→    scenario: "warehouse",
+   432→    source: "website",
+   433→    contactName: "Robert Chen",
+   434→    contactEmail: "rchen@mid-south-dist.com",
+   435→    contactPhone: "+1 901-555-0133",
+   436→    contactRole: "VP Operations",
+   437→    consentToContact: true,
+   438→    consentToRoute: true,
+   439→    propertyName: "Mid-South Distribution Center",
+   440→    address: "9500 Distribution Way",
+   441→    city: "Memphis",
+   442→    state: "TN",
+   443→    postalCode: "38118",
+   444→    country: "US",
+   445→    lat: 35.0477,
+   446→    lng: -89.9346,
+   447→    propertyType: "Industrial / Warehouse",
+   448→    roofType: "Standing Seam Metal",
+   449→    yearBuilt: 2010,
+   450→    buildingSqft: 55000,
+   451→    lotSqft: 132000,
+   452→    estimatedRoofAreaSqft: 50000,
+   453→    estimatedUsableAreaSqft: 40000,
+   454→    estimatedSolarKwdc: 400,
+   455→    estimatedAnnualKwh: 580000,
+   456→    estimatedAnnualValue: 69600,
+   457→    estimatedCarbonOffsetTons: 400,
+   458→    priorSolarAttempt: false,
+   459→    blockerRoofWeight: false,
+   460→    blockerStructural: false,
+   461→    blockerRacking: false,
+   462→    blockerCrane: false,
+   463→    blockerMembrane: false,
+   464→    blockerShade: false,
+   465→    overrideStatus: "in_progress",
+   466→    overridePartnerName: "Veridian Energy Partners",
+   467→  },
+   468→  // 9 — Commercial, AZ, in_progress (Helios)
+   469→  {
+   470→    rawQuery: "1500 Desert Ridge Dr, Phoenix, AZ 85032",
+   471→    scenario: "commercial",
+   472→    source: "partner",
+   473→    contactName: "Lucia Romano",
+   474→    contactEmail: "lucia@romano-retail.com",
+   475→    contactPhone: "+1 602-555-0166",
+   476→    contactRole: "Owner",
+   477→    consentToContact: true,
+   478→    consentToRoute: true,
+   479→    propertyName: "Romano Retail Center",
+   480→    address: "1500 Desert Ridge Dr",
+   481→    city: "Phoenix",
+   482→    state: "AZ",
+   483→    postalCode: "85032",
+   484→    country: "US",
+   485→    lat: 33.5722,
+   486→    lng: -111.9979,
+   487→    propertyType: "Commercial / Mixed-Use",
+   488→    roofType: "TPO Low-Slope Membrane",
+   489→    yearBuilt: 2016,
+   490→    buildingSqft: 28000,
+   491→    lotSqft: 50000,
+   492→    estimatedRoofAreaSqft: 25000,
+   493→    estimatedUsableAreaSqft: 19000,
+   494→    estimatedSolarKwdc: 190,
+   495→    estimatedAnnualKwh: 275500,
+   496→    estimatedAnnualValue: 33060,
+   497→    estimatedCarbonOffsetTons: 190,
+   498→    priorSolarAttempt: false,
+   499→    blockerRoofWeight: false,
+   500→    blockerStructural: false,
+   501→    blockerRacking: false,
+   502→    blockerCrane: false,
+   503→    blockerMembrane: false,
+   504→    blockerShade: false,
+   505→    overrideStatus: "in_progress",
+   506→    overridePartnerName: "Helios C&I Solutions",
+   507→  },
+   508→  // 10 — Commercial, CA, proposal_submitted (Helios)
+   509→  {
+   510→    rawQuery: "800 Wilshire Blvd, Los Angeles, CA 90017",
+   511→    scenario: "commercial",
+   512→    source: "direct",
+   513→    contactName: "Henry Wallace",
+   514→    contactEmail: "hwallace@wilshire-plaza.com",
+   515→    contactPhone: "+1 213-555-0145",
+   516→    contactRole: "Asset Manager",
+   517→    consentToContact: true,
+   518→    consentToRoute: true,
+   519→    propertyName: "Wilshire Plaza Offices",
+   520→    address: "800 Wilshire Blvd",
+   521→    city: "Los Angeles",
+   522→    state: "CA",
+   523→    postalCode: "90017",
+   524→    country: "US",
+   525→    lat: 34.0493,
+   526→    lng: -118.2576,
+   527→    propertyType: "Commercial / Mixed-Use",
+   528→    roofType: "Modified Bitumen",
+   529→    yearBuilt: 2002,
+   530→    buildingSqft: 40000,
+   531→    lotSqft: 60000,
+   532→    estimatedRoofAreaSqft: 36000,
+   533→    estimatedUsableAreaSqft: 28000,
+   534→    estimatedSolarKwdc: 280,
+   535→    estimatedAnnualKwh: 406000,
+   536→    estimatedAnnualValue: 48720,
+   537→    estimatedCarbonOffsetTons: 280,
+   538→    priorSolarAttempt: true,
+   539→    blockerRoofWeight: false,
+   540→    blockerStructural: false,
+   541→    blockerRacking: false,
+   542→    blockerCrane: false,
+   543→    blockerMembrane: false,
+   544→    blockerShade: false,
+   545→    overrideStatus: "proposal_submitted",
+   546→    overridePartnerName: "Helios C&I Solutions",
+   547→  },
+   548→  // 11 — Warehouse, FL, won (Cedar Carports — manual override)
+   549→  {
+   550→    rawQuery: "4400 Tradeport Dr, Orlando, FL 32827",
+   551→    scenario: "warehouse",
+   552→    source: "referral",
+   553→    contactName: "Angela Brooks",
+   554→    contactEmail: "a.brooks@tradeport-fl.com",
+   555→    contactPhone: "+1 407-555-0122",
+   556→    contactRole: "Director of Facilities",
+   557→    consentToContact: true,
+   558→    consentToRoute: true,
+   559→    propertyName: "Tradeport Logistics Hub",
+   560→    address: "4400 Tradeport Dr",
+   561→    city: "Orlando",
+   562→    state: "FL",
+   563→    postalCode: "32827",
+   564→    country: "US",
+   565→    lat: 28.4312,
+   566→    lng: -81.3081,
+   567→    propertyType: "Industrial / Warehouse",
+   568→    roofType: "TPO Low-Slope Membrane",
+   569→    yearBuilt: 2019,
+   570→    buildingSqft: 90000,
+   571→    lotSqft: 225000,
+   572→    estimatedRoofAreaSqft: 82000,
+   573→    estimatedUsableAreaSqft: 64000,
+   574→    estimatedSolarKwdc: 640,
+   575→    estimatedAnnualKwh: 928000,
+   576→    estimatedAnnualValue: 111360,
+   577→    estimatedCarbonOffsetTons: 640,
+   578→    priorSolarAttempt: false,
+   579→    blockerRoofWeight: false,
+   580→    blockerStructural: false,
+   581→    blockerRacking: false,
+   582→    blockerCrane: false,
+   583→    blockerMembrane: false,
+   584→    blockerShade: false,
+   585→    overrideStatus: "won",
+   586→    overridePartnerName: "Cedar Carports & EV",
+   587→  },
+   588→  // 12 — Residential, GA, disqualified
+   589→  {
+   590→    rawQuery: "88 Pinegrove Ln, Atlanta, GA 30319",
+   591→    scenario: "residential",
+   592→    source: "phone",
+   593→    contactName: "Marcus Delgado",
+   594→    contactEmail: "mdelgado@pinegrove.org",
+   595→    contactPhone: "+1 404-555-0188",
+   596→    consentToContact: true,
+   597→    consentToRoute: true,
+   598→    propertyName: "Delgado Residence",
+   599→    address: "88 Pinegrove Ln",
+   600→    city: "Atlanta",
+   601→    state: "GA",
+   602→    postalCode: "30319",
+   603→    country: "US",
+   604→    lat: 33.8753,
+   605→    lng: -84.3733,
+   606→    propertyType: "Single-Family Detached",
+   607→    roofType: "Wood Shake",
+   608→    yearBuilt: 1955,
+   609→    buildingSqft: 2200,
+   610→    lotSqft: 6600,
+   611→    estimatedRoofAreaSqft: 1900,
+   612→    estimatedUsableAreaSqft: 1200,
+   613→    estimatedSolarKwdc: 12,
+   614→    estimatedAnnualKwh: 17400,
+   615→    estimatedAnnualValue: 2088,
+   616→    estimatedCarbonOffsetTons: 12,
+   617→    priorSolarAttempt: true,
+   618→    blockerRoofWeight: false,
+   619→    blockerStructural: false,
+   620→    blockerRacking: false,
+   621→    blockerCrane: false,
+   622→    blockerMembrane: false,
+   623→    blockerShade: true,
+   624→    overrideStatus: "disqualified",
+   625→  },
+   626→];
+   627→
+   628→// --- POST /api/seed ---
+   629→export async function POST(_req: NextRequest) {
+   630→  try {
+   631→    // Idempotency check.
+   632→    const existingPartners = await db.partner.count();
+   633→    if (existingPartners > 0) {
+   634→      return NextResponse.json(
+   635→        { seeded: false, message: "already_seeded" },
+   636→        { status: 200 }
+   637→      );
+   638→    }
+   639→
+   640→    // --- Seed partners ---
+   641→    const passwordHash = hashPassword("demo1234");
+   642→    const partnerIdByName: Record<string, string> = {};
+   643→
+   644→    for (const seed of PARTNER_SEEDS) {
+   645→      const created = await db.partner.create({
+   646→        data: {
+   647→          name: seed.name,
+   648→          partnerType: seed.partnerType,
+   649→          territory: seed.territory,
+   650→          email: seed.email,
+   651→          loginEmail: seed.loginEmail,
+   652→          passwordHash,
+   653→          active: true,
+   654→          autoRouteEnabled: seed.autoRouteEnabled,
+   655→          autoRouteIfAbove: seed.autoRouteIfAbove,
+   656→          acceptedScenariosJson: JSON.stringify(seed.acceptedScenarios),
+   657→        },
+   658→      });
+   659→      partnerIdByName[seed.name] = created.id;
+   660→
+   661→      await db.auditLog.create({
+   662→        data: {
+   663→          actorType: "system",
+   664→          actorId: null,
+   665→          action: "partner_created",
+   666→          leadId: null,
+   667→          detailsJson: JSON.stringify({
+   668→            source: "seed",
+   669→            name: seed.name,
+   670→            partnerType: seed.partnerType,
+   671→            territory: seed.territory,
+   672→            autoRouteEnabled: seed.autoRouteEnabled,
+   673→            autoRouteIfAbove: seed.autoRouteIfAbove,
+   674→            acceptedScenarios: seed.acceptedScenarios,
+   675→          }),
+   676→        },
+   677→      });
+   678→    }
+   679→
+   680→    // Load all partners (active) for routing.
+   681→    const allPartners = await db.partner.findMany({ where: { active: true } });
+   682→    const partnersForRouting: PartnerForRouting[] = allPartners.map((p) => {
+   683→      let accepted: Scenario[] = [];
+   684→      try {
+   685→        const v = p.acceptedScenariosJson ? JSON.parse(p.acceptedScenariosJson) : [];
+   686→        if (Array.isArray(v)) accepted = v as Scenario[];
+   687→      } catch {
+   688→        accepted = [];
+   689→      }
+   690→      return {
+   691→        id: p.id,
+   692→        name: p.name,
+   693→        partnerType: p.partnerType,
+   694→        autoRouteEnabled: p.autoRouteEnabled,
+   695→        autoRouteIfAbove: p.autoRouteIfAbove,
+   696→        acceptedScenarios: accepted,
+   697→      };
+   698→    });
+   699→
+   700→    // --- Seed leads ---
+   701→    let leadsCreated = 0;
+   702→    for (let i = 0; i < LEAD_SEEDS.length; i++) {
+   703→      const s = LEAD_SEEDS[i];
+   704→      const leadInput: LeadInput = {
+   705→        scenario: s.scenario,
+   706→        propertyType: s.propertyType,
+   707→        roofType: s.roofType,
+   708→        yearBuilt: s.yearBuilt,
+   709→        buildingSqft: s.buildingSqft,
+   710→        lotSqft: s.lotSqft,
+   711→        estimatedRoofAreaSqft: s.estimatedRoofAreaSqft,
+   712→        estimatedUsableAreaSqft: s.estimatedUsableAreaSqft,
+   713→        estimatedSolarKwdc: s.estimatedSolarKwdc,
+   714→        estimatedAnnualKwh: s.estimatedAnnualKwh,
+   715→        estimatedAnnualValue: s.estimatedAnnualValue,
+   716→        estimatedCarbonOffsetTons: s.estimatedCarbonOffsetTons,
+   717→        priorSolarAttempt: s.priorSolarAttempt,
+   718→        blockerRoofWeight: s.blockerRoofWeight,
+   719→        blockerStructural: s.blockerStructural,
+   720→        blockerRacking: s.blockerRacking,
+   721→        blockerCrane: s.blockerCrane,
+   722→        blockerMembrane: s.blockerMembrane,
+   723→        blockerShade: s.blockerShade,
+   724→        consentToContact: s.consentToContact,
+   725→        consentToRoute: s.consentToRoute,
+   726→        contactEmail: s.contactEmail,
+   727→        contactName: s.contactName,
+   728→        contactPhone: s.contactPhone,
+   729→        notes: undefined,
+   730→      };
+   731→
+   732→      const scoringResult: ScoringResult = scoreLead(leadInput);
+   733→      const routeDecision: RouteDecision = decideRoute(
+   734→        scoringResult,
+   735→        partnersForRouting,
+   736→        s.scenario
+   737→      );
+   738→
+   739→      // Determine final status + assigned partner.
+   740→      let finalStatus: string = routeDecision.autoRouted
+   741→        ? "auto_routed"
+   742→        : "review_hold";
+   743→      let assignedPartnerId: string | null = routeDecision.partnerId ?? null;
+   744→
+   745→      if (s.overrideStatus) {
+   746→        finalStatus = s.overrideStatus;
+   747→      }
+   748→      if (s.overridePartnerName) {
+   749→        const pid = partnerIdByName[s.overridePartnerName];
+   750→        if (pid) assignedPartnerId = pid;
+   751→      }
+   752→
+   753→      const publicId = generatePublicId(i);
+   754→
+   755→      const created = await db.lead.create({
+   756→        data: {
+   757→          publicId,
+   758→          status: finalStatus,
+   759→          scenario: s.scenario,
+   760→          source: s.source,
+   761→          assignedPartnerId,
+   762→          autoRouteEligible: scoringResult.autoRouteEligible,
+   763→          autoRouteReason: scoringResult.autoRouteReason ?? null,
+   764→          score: scoringResult.score,
+   765→          confidence: scoringResult.confidence,
+   766→          opportunityGrade: scoringResult.opportunityGrade,
+   767→          routeCategory: scoringResult.routeCategory,
+   768→          recommendedPartnerType: scoringResult.recommendedPartnerType,
+   769→          assessmentSummary: scoringResult.assessmentSummary,
+   770→          scoreBreakdownJson: JSON.stringify(scoringResult.breakdown),
+   771→          // Contact
+   772→          contactName: s.contactName,
+   773→          contactEmail: s.contactEmail,
+   774→          contactPhone: s.contactPhone,
+   775→          contactRole: s.contactRole ?? null,
+   776→          consentToContact: s.consentToContact,
+   777→          consentToRoute: s.consentToRoute,
+   778→          // Property
+   779→          propertyName: s.propertyName,
+   780→          address: s.address,
+   781→          city: s.city,
+   782→          state: s.state,
+   783→          postalCode: s.postalCode,
+   784→          country: s.country,
+   785→          lat: s.lat,
+   786→          lng: s.lng,
+   787→          inputType: "street_address",
+   788→          rawQuery: s.rawQuery,
+   789→          // Property attributes
+   790→          propertyType: s.propertyType,
+   791→          website: null,
+   792→          businessPhone: null,
+   793→          roofType: s.roofType,
+   794→          yearBuilt: s.yearBuilt,
+   795→          buildingSqft: s.buildingSqft,
+   796→          lotSqft: s.lotSqft,
+   797→          estimatedRoofAreaSqft: s.estimatedRoofAreaSqft,
+   798→          estimatedUsableAreaSqft: s.estimatedUsableAreaSqft,
+   799→          estimatedSolarKwdc: s.estimatedSolarKwdc,
+   800→          estimatedAnnualKwh: s.estimatedAnnualKwh,
+   801→          estimatedAnnualValue: s.estimatedAnnualValue,
+   802→          estimatedCarbonOffsetTons: s.estimatedCarbonOffsetTons,
+   803→          priorSolarAttempt: s.priorSolarAttempt,
+   804→          // Blockers
+   805→          blockerRoofWeight: s.blockerRoofWeight,
+   806→          blockerStructural: s.blockerStructural,
+   807→          blockerRacking: s.blockerRacking,
+   808→          blockerCrane: s.blockerCrane,
+   809→          blockerMembrane: s.blockerMembrane,
+   810→          blockerShade: s.blockerShade,
+   811→          notes: null,
+   812→        },
+   813→      });
+   814→
+   815→      await db.auditLog.create({
+   816→        data: {
+   817→          actorType: "system",
+   818→          actorId: null,
+   819→          action:
+   820→            finalStatus === "auto_routed"
+   821→              ? "lead_auto_routed"
+   822→              : finalStatus === "review_hold"
+   823→              ? "lead_created_review_hold"
+   824→              : `lead_seeded_status_${finalStatus}`,
+   825→          leadId: created.id,
+   826→          detailsJson: JSON.stringify({
+   827→            source: "seed",
+   828→            publicId,
+   829→            scenario: s.scenario,
+   830→            score: scoringResult.score,
+   831→            grade: scoringResult.opportunityGrade,
+   832→            confidence: scoringResult.confidence,
+   833→            finalStatus,
+   834→            assignedPartnerId,
+   835→            routeDecision,
+   836→          }),
+   837→        },
+   838→      });
+   839→
+   840→      leadsCreated++;
+   841→    }
+   842→
+   843→    return NextResponse.json({
+   844→      seeded: true,
+   845→      partnersCreated: PARTNER_SEEDS.length,
+   846→      leadsCreated,
+   847→    });
+   848→  } catch (err) {
+   849→    const message = err instanceof Error ? err.message : "unknown_error";
+   850→    return NextResponse.json({ error: message }, { status: 500 });
+   851→  }
+   852→}
+   853→

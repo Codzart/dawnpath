@@ -1,0 +1,656 @@
+     1→"use client";
+     2→
+     3→/**
+     4→ * DAWNPATH.SOLAR — Landing view
+     5→ *
+     6→ * Premium pre-dawn intelligence landing experience. Mirrors the reference
+     7→ * image structure: hero with dawn glow + data overlays, authority strip,
+     8→ * scenario selector, trust/intelligence strip, how-the-path-is-found,
+     9→ * and final conversion card.
+    10→ */
+    11→
+    12→import * as React from "react";
+    13→import {
+    14→  ArrowRight,
+    15→  ShieldCheck,
+    16→  Building2,
+    17→  Warehouse,
+    18→  Home,
+    19→  Building,
+    20→  Layers,
+    21→  Radar,
+    22→  Brain,
+    23→  Network,
+    24→  Target,
+    25→  BarChart3,
+    26→  Route,
+    27→  Lock,
+    28→  Sparkles,
+    29→  Sun,
+    30→  Globe2,
+    31→} from "lucide-react";
+    32→
+    33→import { GlassCard } from "@/components/dawn/glass-card";
+    34→import { DawnButton } from "@/components/dawn/dawn-button";
+    35→import { useLocale } from "@/components/dawn/locale-provider";
+    36→import { cn } from "@/lib/utils";
+    37→
+    38→export interface LandingViewProps {
+    39→  onNavigate: (view: "discover" | "admin" | "partner") => void;
+    40→  onPickScenario: (scenario: string) => void;
+    41→}
+    42→
+    43→const SCENARIOS = [
+    44→  {
+    45→    key: "warehouse",
+    46→    icon: Warehouse,
+    47→    titleKey: "scenario.warehouse",
+    48→    descKey: "scenario.warehouse.desc",
+    49→    accent: "gold" as const,
+    50→    metric: "1.87 MW DC",
+    51→    metricLabel: "Avg. identified potential",
+    52→  },
+    53→  {
+    54→    key: "commercial",
+    55→    icon: Building2,
+    56→    titleKey: "scenario.commercial",
+    57→    descKey: "scenario.commercial.desc",
+    58→    accent: "cyan" as const,
+    59→    metric: "412k kWh/yr",
+    60→    metricLabel: "Median production",
+    61→  },
+    62→  {
+    63→    key: "residential",
+    64→    icon: Home,
+    65→    titleKey: "scenario.residential",
+    66→    descKey: "scenario.residential.desc",
+    67→    accent: "gold" as const,
+    68→    metric: "9 / 10",
+    69→    metricLabel: "Re-examinable roofs",
+    70→  },
+    71→  {
+    72→    key: "multi_unit",
+    73→    icon: Building,
+    74→    titleKey: "scenario.multi_unit",
+    75→    descKey: "scenario.multi_unit.desc",
+    76→    accent: "cyan" as const,
+    77→    metric: "Multi-roof",
+    78→    metricLabel: "Shared-surface routing",
+    79→  },
+    80→];
+    81→
+    82→const AUTHORITY = [
+    83→  { icon: Target, key: "authority.review" },
+    84→  { icon: Layers, key: "authority.scenarios" },
+    85→  { icon: Radar, key: "authority.scan" },
+    86→  { icon: Network, key: "authority.routing" },
+    87→];
+    88→
+    89→const INTEL = [
+    90→  { icon: Layers, stat: "250+", key: "intel.layers" },
+    91→  { icon: Globe2, stat: "98%", key: "intel.coverage" },
+    92→  { icon: Brain, stat: "AI", key: "intel.scoring" },
+    93→  { icon: Network, stat: "National", key: "intel.network" },
+    94→];
+    95→
+    96→const PROCESS = [
+    97→  { n: "01", icon: Target, titleKey: "process.locate", descKey: "process.locate.desc" },
+    98→  { n: "02", icon: Radar, titleKey: "process.analyze", descKey: "process.analyze.desc" },
+    99→  { n: "03", icon: BarChart3, titleKey: "process.score", descKey: "process.score.desc" },
+   100→  { n: "04", icon: Route, titleKey: "process.route", descKey: "process.route.desc" },
+   101→];
+   102→
+   103→export function LandingView({ onNavigate, onPickScenario }: LandingViewProps) {
+   104→  const { t, formatNumber, formatCurrency, formatArea } = useLocale();
+   105→
+   106→  const handleScenario = (key: string) => {
+   107→    onPickScenario(key);
+   108→    onNavigate("discover");
+   109→  };
+   110→
+   111→  return (
+   112→    <div className="flex flex-col">
+   113→      {/* ===================== HERO ===================== */}
+   114→      <section className="relative overflow-hidden">
+   115→        {/* Dawn horizon background */}
+   116→        <div className="absolute inset-0 dawn-horizon" aria-hidden />
+   117→        {/* Subtle grid overlay */}
+   118→        <div className="absolute inset-0 dawn-grid-bg opacity-40" aria-hidden />
+   119→        {/* Cinematic building silhouette + path SVG */}
+   120→        <svg
+   121→          className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
+   122→          viewBox="0 0 1440 720"
+   123→          preserveAspectRatio="xMidYMax slice"
+   124→          aria-hidden
+   125→        >
+   126→          <defs>
+   127→            <linearGradient id="dawnHeroPath" x1="0" y1="1" x2="1" y2="0">
+   128→              <stop offset="0%" stopColor="#f5b642" stopOpacity="0.0" />
+   129→              <stop offset="35%" stopColor="#f5b642" stopOpacity="0.95" />
+   130→              <stop offset="100%" stopColor="#ffcc68" stopOpacity="0.2" />
+   131→            </linearGradient>
+   132→            <linearGradient id="dawnHeroBldg" x1="0" y1="0" x2="0" y2="1">
+   133→              <stop offset="0%" stopColor="#0a2030" stopOpacity="0.85" />
+   134→              <stop offset="100%" stopColor="#041018" stopOpacity="1" />
+   135→            </linearGradient>
+   136→          </defs>
+   137→
+   138→          {/* Skyline silhouette */}
+   139→          <g fill="url(#dawnHeroBldg)">
+   140→            <rect x="0" y="540" width="220" height="180" />
+   141→            <rect x="60" y="500" width="80" height="220" />
+   142→            <rect x="180" y="520" width="120" height="200" />
+   143→            <rect x="280" y="450" width="340" height="270" />
+   144→            <polygon points="280,450 620,450 600,420 300,420" />
+   145→            <rect x="320" y="475" width="260" height="14" fill="#16c8f3" opacity="0.35" />
+   146→            <rect x="660" y="360" width="160" height="360" />
+   147→            {[680, 710, 740, 770].map((x) =>
+   148→              [380, 430].map((y) => (
+   149→                <rect key={`${x}-${y}`} x={x} y={y} width="20" height="40" fill="#16c8f3" opacity="0.25" />
+   150→              ))
+   151→            )}
+   152→            <rect x="850" y="500" width="120" height="220" />
+   153→            <rect x="990" y="520" width="100" height="200" />
+   154→            <rect x="1110" y="440" width="330" height="280" />
+   155→            <polygon points="1110,440 1440,440 1440,420 1130,420" />
+   156→            <rect x="1150" y="470" width="250" height="12" fill="#16c8f3" opacity="0.35" />
+   157→          </g>
+   158→
+   159→          {/* Roof detection overlays */}
+   160→          <g stroke="#16c8f3" strokeWidth="1.4" fill="none" opacity="0.85">
+   161→            <rect x="300" y="455" width="100" height="60" />
+   162→            <rect x="410" y="455" width="100" height="60" />
+   163→            <rect x="520" y="455" width="90" height="60" />
+   164→            <rect x="680" y="365" width="120" height="80" />
+   165→            <rect x="1150" y="445" width="130" height="70" />
+   166→            <rect x="1290" y="445" width="140" height="70" />
+   167→          </g>
+   168→
+   169→          {/* Golden path line */}
+   170→          <path
+   171→            d="M-10 690 C 200 660, 320 540, 460 470 S 720 380, 900 360 S 1230 430, 1460 380"
+   172→            fill="none"
+   173→            stroke="url(#dawnHeroPath)"
+   174→            strokeWidth="2.4"
+   175→            strokeLinecap="round"
+   176→            className="dawn-flow"
+   177→            style={{ filter: "drop-shadow(0 0 8px rgba(245,182,66,0.6))" }}
+   178→          />
+   179→
+   180→          {/* Dawn glow upper-right */}
+   181→          <radialGradient id="dawnHeroGlow" cx="78%" cy="22%" r="42%">
+   182→            <stop offset="0%" stopColor="#f5b642" stopOpacity="0.35" />
+   183→            <stop offset="60%" stopColor="#f5b642" stopOpacity="0.08" />
+   184→            <stop offset="100%" stopColor="#f5b642" stopOpacity="0" />
+   185→          </radialGradient>
+   186→          <rect x="0" y="0" width="1440" height="720" fill="url(#dawnHeroGlow)" />
+   187→        </svg>
+   188→
+   189→        {/* Content */}
+   190→        <div className="relative mx-auto w-full max-w-7xl px-4 pb-24 pt-16 sm:px-6 sm:pt-24 lg:px-8 lg:pb-32 lg:pt-32">
+   191→          <div className="max-w-3xl">
+   192→            <div className="dawn-eyebrow mb-5 flex items-center gap-2 dawn-rise">
+   193→              <Sparkles className="size-3.5 text-dawn-gold" />
+   194→              <span>{t("brand.tagline")}</span>
+   195→            </div>
+   196→
+   197→            <h1
+   198→              className="dawn-headline text-balance text-4xl text-dawn-ivory sm:text-5xl lg:text-6xl dawn-rise"
+   199→              style={{ animationDelay: "0.08s" }}
+   200→            >
+   201→              {t("hero.headline")}
+   202→            </h1>
+   203→
+   204→            <p
+   205→              className="mt-6 max-w-2xl text-balance text-base text-dawn-muted sm:text-lg dawn-rise"
+   206→              style={{ animationDelay: "0.16s" }}
+   207→            >
+   208→              {t("hero.subtext")}
+   209→            </p>
+   210→
+   211→            <div
+   212→              className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center dawn-rise"
+   213→              style={{ animationDelay: "0.24s" }}
+   214→            >
+   215→              <DawnButton
+   216→                variant="gold"
+   217→                size="lg"
+   218→                onClick={() => onNavigate("discover")}
+   219→                className="group"
+   220→              >
+   221→                <Sun className="size-4" />
+   222→                {t("hero.cta.primary")}
+   223→                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+   224→              </DawnButton>
+   225→              <DawnButton
+   226→                variant="ghost-gold"
+   227→                size="lg"
+   228→                onClick={() => {
+   229→                  const el = document.getElementById("scenarios");
+   230→                  el?.scrollIntoView({ behavior: "smooth" });
+   231→                }}
+   232→              >
+   233→                {t("hero.cta.secondary")}
+   234→                <ArrowRight className="size-4" />
+   235→              </DawnButton>
+   236→            </div>
+   237→
+   238→            <div
+   239→              className="mt-6 flex items-center gap-2 text-xs text-dawn-muted dawn-rise"
+   240→              style={{ animationDelay: "0.32s" }}
+   241→            >
+   242→              <ShieldCheck className="size-4 text-dawn-success" />
+   243→              <span>{t("hero.trust")}</span>
+   244→            </div>
+   245→          </div>
+   246→
+   247→          {/* Floating data overlays */}
+   248→          <div className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:absolute lg:bottom-24 lg:right-8 lg:mt-0 lg:max-w-md lg:grid-cols-2">
+   249→            <DataOverlay
+   250→              label="Roof Area"
+   251→              value={formatArea(128560)}
+   252→              icon={<Layers className="size-3.5" />}
+   253→              accent="cyan"
+   254→            />
+   255→            <DataOverlay
+   256→              label="Solar Potential"
+   257→              value="1.87 MW DC"
+   258→              icon={<Sun className="size-3.5" />}
+   259→              accent="gold"
+   260→            />
+   261→            <DataOverlay
+   262→              label="Annual Value"
+   263→              value={formatCurrency(482000)}
+   264→              icon={<BarChart3 className="size-3.5" />}
+   265→              accent="gold"
+   266→            />
+   267→            <DataOverlay
+   268→              label="Carbon Offset"
+   269→              value={`${formatNumber(1246)} TONS`}
+   270→              icon={<Globe2 className="size-3.5" />}
+   271→              accent="cyan"
+   272→            />
+   273→          </div>
+   274→        </div>
+   275→      </section>
+   276→
+   277→      {/* ===================== AUTHORITY STRIP ===================== */}
+   278→      <section className="border-y border-dawn-border bg-dawn-night/60">
+   279→        <div className="mx-auto grid w-full max-w-7xl grid-cols-2 divide-x divide-dawn-border/50 px-4 sm:px-6 lg:grid-cols-4 lg:px-8">
+   280→          {AUTHORITY.map(({ icon: Icon, key }) => (
+   281→            <div
+   282→              key={key}
+   283→              className="flex items-center gap-3 px-3 py-5 sm:px-6"
+   284→            >
+   285→              <Icon className="size-5 shrink-0 text-dawn-gold" />
+   286→              <span className="text-xs font-medium text-dawn-ivory sm:text-sm">
+   287→                {t(key)}
+   288→              </span>
+   289→            </div>
+   290→          ))}
+   291→        </div>
+   292→      </section>
+   293→
+   294→      {/* ===================== SCENARIO SELECTOR ===================== */}
+   295→      <section id="scenarios" className="relative scroll-mt-20 py-20 lg:py-28">
+   296→        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+   297→          <SectionHeading
+   298→            eyebrow="Property Scenarios"
+   299→            title="Four Paths. One Intelligence Layer."
+   300→            subtitle="DawnPath discovers solar value across property types conventional solar missed — from million-square-foot warehouses to single-family homes previously rejected."
+   301→          />
+   302→
+   303→          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+   304→            {SCENARIOS.map(({ icon: Icon, titleKey, descKey, accent, metric, metricLabel }, i) => (
+   305→              <button
+   306→                key={titleKey}
+   307→                type="button"
+   308→                onClick={() => handleScenario(SCENARIOS[i].key)}
+   309→                className="group text-left"
+   310→              >
+   311→                <GlassCard
+   312→                  variant="panel"
+   313→                  padding="none"
+   314→                  glow={accent}
+   315→                  className="h-full overflow-hidden transition-transform duration-300 group-hover:-translate-y-1"
+   316→                >
+   317→                  <div className="relative h-32 overflow-hidden border-b border-dawn-border bg-dawn-void">
+   318→                    <div className="absolute inset-0 dawn-grid-bg opacity-50" />
+   319→                    <ScenarioArtwork scenario={SCENARIOS[i].key} />
+   320→                    <div className="absolute right-3 top-3 rounded-md dawn-glass-2 px-2 py-1 text-[10px] font-mono text-dawn-cyan">
+   321→                      {metric}
+   322→                    </div>
+   323→                  </div>
+   324→                  <div className="p-5">
+   325→                    <div className="mb-3 flex items-center gap-2">
+   326→                      <Icon
+   327→                        className={cn(
+   328→                          "size-5",
+   329→                          accent === "gold" ? "text-dawn-gold" : "text-dawn-cyan"
+   330→                        )}
+   331→                      />
+   332→                      <span className="dawn-eyebrow text-[10px]">{metricLabel}</span>
+   333→                    </div>
+   334→                    <h3 className="dawn-headline text-lg text-dawn-ivory">
+   335→                      {t(titleKey)}
+   336→                    </h3>
+   337→                    <p className="mt-2 text-sm leading-relaxed text-dawn-muted">
+   338→                      {t(descKey)}
+   339→                    </p>
+   340→                    <div className="mt-4 flex items-center gap-1.5 text-xs font-medium text-dawn-gold opacity-0 transition-opacity group-hover:opacity-100">
+   341→                      Find this path
+   342→                      <ArrowRight className="size-3.5" />
+   343→                    </div>
+   344→                  </div>
+   345→                </GlassCard>
+   346→              </button>
+   347→            ))}
+   348→          </div>
+   349→        </div>
+   350→      </section>
+   351→
+   352→      {/* ===================== TRUST / INTELLIGENCE STRIP ===================== */}
+   353→      <section className="border-y border-dawn-border bg-dawn-night/60 py-16">
+   354→        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+   355→          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4 sm:gap-8">
+   356→            {INTEL.map(({ icon: Icon, stat, key }) => (
+   357→              <div key={key} className="flex flex-col items-center text-center sm:items-start sm:text-left">
+   358→                <Icon className="size-6 text-dawn-gold" />
+   359→                <div className="mt-3 dawn-headline text-3xl text-dawn-ivory sm:text-4xl">
+   360→                  {stat}
+   361→                </div>
+   362→                <div className="mt-1 text-xs text-dawn-muted sm:text-sm">
+   363→                  {t(key)}
+   364→                </div>
+   365→              </div>
+   366→            ))}
+   367→          </div>
+   368→        </div>
+   369→      </section>
+   370→
+   371→      {/* ===================== HOW THE PATH IS FOUND ===================== */}
+   372→      <section className="relative overflow-hidden py-20 lg:py-28">
+   373→        <div className="absolute inset-0 dawn-horizon-soft" aria-hidden />
+   374→        <div className="relative mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+   375→          <SectionHeading
+   376→            eyebrow={t("process.title")}
+   377→            title="Locate → Analyze → Score → Route"
+   378→            subtitle="Every property follows the same intelligence pipeline. Every lead is recorded. Every lead is scored before routing."
+   379→          />
+   380→
+   381→          <div className="mt-14 grid gap-4 md:grid-cols-4">
+   382→            {PROCESS.map(({ n, icon: Icon, titleKey, descKey }, i) => (
+   383→              <div key={n} className="relative">
+   384→                {i < PROCESS.length - 1 && (
+   385→                  <div className="absolute left-[calc(50%+2rem)] top-12 hidden h-px w-[calc(100%-4rem)] bg-gradient-to-r from-dawn-gold/40 to-transparent md:block" />
+   386→                )}
+   387→                <GlassCard variant="panel" className="h-full text-center">
+   388→                  <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full border border-dawn-gold/30 bg-dawn-gold/5">
+   389→                    <Icon className="size-5 text-dawn-gold" />
+   390→                  </div>
+   391→                  <div className="dawn-eyebrow mb-2">{n}</div>
+   392→                  <h3 className="dawn-headline text-lg text-dawn-ivory">
+   393→                    {t(titleKey)}
+   394→                  </h3>
+   395→                  <p className="mt-2 text-sm leading-relaxed text-dawn-muted">
+   396→                    {t(descKey)}
+   397→                  </p>
+   398→                </GlassCard>
+   399→              </div>
+   400→            ))}
+   401→          </div>
+   402→
+   403→          {/* Sample scoring visualization */}
+   404→          <GlassCard variant="panel-2" className="mt-12">
+   405→            <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+   406→              <div className="flex-1">
+   407→                <div className="dawn-eyebrow mb-2">Sample Score Breakdown</div>
+   408→                <h3 className="dawn-headline text-xl text-dawn-ivory">
+   409→                  Innovatech Logistics — Austin, TX
+   410→                </h3>
+   411→                <p className="mt-1 text-sm text-dawn-muted">
+   412→                  Preliminary score 87/100 · Grade A- · Confidence 92%
+   413→                </p>
+   414→              </div>
+   415→              <div className="grid w-full max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
+   416→                <ScoreRow label="Surface" value={23} max={25} color="gold" />
+   417→                <ScoreRow label="Commercial Value" value={21} max={25} color="gold" />
+   418→                <ScoreRow label="Constructability" value={18} max={20} color="cyan" />
+   419→                <ScoreRow label="Buyer-Fit" value={17} max={20} color="cyan" />
+   420→                <ScoreRow label="Confidence" value={8} max={10} color="gold" />
+   421→                <div className="flex items-center justify-between rounded-md border border-dawn-gold/30 bg-dawn-gold/5 px-3 py-2">
+   422→                  <span className="text-xs font-medium text-dawn-muted">Total</span>
+   423→                  <span className="font-mono text-sm font-semibold text-dawn-gold">87 / 100</span>
+   424→                </div>
+   425→              </div>
+   426→            </div>
+   427→          </GlassCard>
+   428→        </div>
+   429→      </section>
+   430→
+   431→      {/* ===================== FINAL CONVERSION CARD ===================== */}
+   432→      <section className="relative overflow-hidden py-20 lg:py-28">
+   433→        <div className="absolute inset-0 dawn-horizon" aria-hidden />
+   434→        <div className="relative mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8">
+   435→          <GlassCard variant="panel" glow="gold" padding="lg" className="text-center">
+   436→            <div className="dawn-eyebrow mb-4 flex items-center justify-center gap-2">
+   437→              <Sparkles className="size-3.5 text-dawn-gold" />
+   438→              {t("convert.eyebrow")}
+   439→            </div>
+   440→            <h2 className="dawn-headline text-balance text-3xl text-dawn-ivory sm:text-4xl">
+   441→              {t("convert.title")}
+   442→            </h2>
+   443→            <p className="mx-auto mt-4 max-w-xl text-sm text-dawn-muted sm:text-base">
+   444→              {t("hero.subtext")}
+   445→            </p>
+   446→
+   447→            <div className="mx-auto mt-8 flex max-w-md flex-col gap-3">
+   448→              <DawnButton
+   449→                variant="gold"
+   450→                size="lg"
+   451→                onClick={() => onNavigate("discover")}
+   452→                className="group w-full"
+   453→              >
+   454→                <Sun className="size-4" />
+   455→                {t("convert.cta")}
+   456→                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+   457→              </DawnButton>
+   458→              <div className="flex items-center justify-center gap-2 text-xs text-dawn-muted">
+   459→                <Lock className="size-3.5 text-dawn-cyan" />
+   460→                {t("convert.privacy")}
+   461→              </div>
+   462→            </div>
+   463→
+   464→            <div className="mt-10 grid grid-cols-3 divide-x divide-dawn-border/60">
+   465→              <MiniStat label="48 hr" sub="Opportunity Review" />
+   466→              <MiniStat label="$0" sub="Upfront Scan" />
+   467→              <MiniStat label="98%" sub="Coverage" />
+   468→            </div>
+   469→          </GlassCard>
+   470→
+   471→          <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-relaxed text-dawn-muted">
+   472→            {t("disclaimer.short")}
+   473→          </p>
+   474→        </div>
+   475→      </section>
+   476→    </div>
+   477→  );
+   478→}
+   479→
+   480→// --- Sub-components ---
+   481→
+   482→function DataOverlay({
+   483→  label,
+   484→  value,
+   485→  icon,
+   486→  accent,
+   487→}: {
+   488→  label: string;
+   489→  value: string;
+   490→  icon: React.ReactNode;
+   491→  accent: "gold" | "cyan";
+   492→}) {
+   493→  return (
+   494→    <div
+   495→      className={cn(
+   496→        "dawn-glass-2 rounded-lg border px-3 py-2.5 backdrop-blur-md transition-transform hover:-translate-y-0.5",
+   497→        accent === "gold" ? "border-dawn-gold/30" : "border-dawn-cyan/30"
+   498→      )}
+   499→    >
+   500→      <div className="flex items-center gap-1.5">
+   501→        <span className={accent === "gold" ? "text-dawn-gold" : "text-dawn-cyan"}>
+   502→          {icon}
+   503→        </span>
+   504→        <span className="text-[10px] font-semibold uppercase tracking-wider text-dawn-muted">
+   505→          {label}
+   506→        </span>
+   507→      </div>
+   508→      <div
+   509→        className={cn(
+   510→          "mt-1 font-mono text-sm font-semibold tabular-nums sm:text-base",
+   511→          accent === "gold" ? "text-dawn-gold" : "text-dawn-cyan"
+   512→        )}
+   513→      >
+   514→        {value}
+   515→      </div>
+   516→    </div>
+   517→  );
+   518→}
+   519→
+   520→function SectionHeading({
+   521→  eyebrow,
+   522→  title,
+   523→  subtitle,
+   524→}: {
+   525→  eyebrow: string;
+   526→  title: string;
+   527→  subtitle: string;
+   528→}) {
+   529→  return (
+   530→    <div className="max-w-3xl">
+   531→      <div className="dawn-eyebrow mb-3">{eyebrow}</div>
+   532→      <h2 className="dawn-headline text-balance text-3xl text-dawn-ivory sm:text-4xl lg:text-5xl">
+   533→        {title}
+   534→      </h2>
+   535→      <p className="mt-4 text-balance text-sm text-dawn-muted sm:text-base">
+   536→        {subtitle}
+   537→      </p>
+   538→    </div>
+   539→  );
+   540→}
+   541→
+   542→function ScenarioArtwork({ scenario }: { scenario: string }) {
+   543→  if (scenario === "warehouse") {
+   544→    return (
+   545→      <svg viewBox="0 0 200 128" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
+   546→        <rect x="20" y="60" width="160" height="50" fill="#0a2030" />
+   547→        <polygon points="20,60 180,60 170,48 30,48" fill="#0e2f44" />
+   548→        <rect x="30" y="68" width="140" height="6" fill="#16c8f3" opacity="0.4" />
+   549→        <g stroke="#16c8f3" strokeWidth="1" fill="none" opacity="0.7">
+   550→          <rect x="30" y="80" width="40" height="24" />
+   551→          <rect x="78" y="80" width="40" height="24" />
+   552→          <rect x="126" y="80" width="40" height="24" />
+   553→        </g>
+   554→        <path d="M0 110 C 60 100, 90 92, 110 78 S 170 60, 200 52" stroke="#f5b642" strokeWidth="1.6" fill="none" className="dawn-flow" style={{ filter: "drop-shadow(0 0 4px rgba(245,182,66,0.7))" }} />
+   555→      </svg>
+   556→    );
+   557→  }
+   558→  if (scenario === "commercial") {
+   559→    return (
+   560→      <svg viewBox="0 0 200 128" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
+   561→        <rect x="60" y="30" width="80" height="80" fill="#0a2030" />
+   562→        <rect x="60" y="30" width="80" height="80" fill="none" stroke="#16c8f3" strokeWidth="1" opacity="0.5" />
+   563→        <g fill="#16c8f3" opacity="0.25">
+   564→          {Array.from({ length: 4 }).map((_, r) =>
+   565→            Array.from({ length: 4 }).map((_, c) => (
+   566→              <rect key={`${r}-${c}`} x={68 + c * 17} y={38 + r * 17} width="11" height="11" />
+   567→            ))
+   568→          )}
+   569→        </g>
+   570→        <rect x="60" y="30" width="80" height="20" fill="#f5b642" opacity="0.15" />
+   571→        <path d="M0 110 C 50 95, 90 80, 120 60 S 180 35, 200 25" stroke="#f5b642" strokeWidth="1.6" fill="none" className="dawn-flow" style={{ filter: "drop-shadow(0 0 4px rgba(245,182,66,0.7))" }} />
+   572→      </svg>
+   573→    );
+   574→  }
+   575→  if (scenario === "residential") {
+   576→    return (
+   577→      <svg viewBox="0 0 200 128" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
+   578→        <polygon points="40,70 100,30 160,70 160,110 40,110" fill="#0a2030" />
+   579→        <polygon points="40,70 100,30 160,70" fill="#0e2f44" stroke="#16c8f3" strokeWidth="1" opacity="0.5" />
+   580→        <rect x="92" y="80" width="16" height="30" fill="#041018" />
+   581→        <g stroke="#f5b642" strokeWidth="0.8" fill="#f5b642" opacity="0.45">
+   582→          <polygon points="60,68 100,38 110,42 70,72" />
+   583→          <polygon points="110,42 140,68 130,72 100,42" />
+   584→        </g>
+   585→        <path d="M0 115 C 40 110, 80 100, 100 80 S 160 50, 200 38" stroke="#f5b642" strokeWidth="1.6" fill="none" className="dawn-flow" style={{ filter: "drop-shadow(0 0 4px rgba(245,182,66,0.7))" }} />
+   586→      </svg>
+   587→    );
+   588→  }
+   589→  return (
+   590→    <svg viewBox="0 0 200 128" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
+   591→      <rect x="20" y="50" width="50" height="60" fill="#0a2030" />
+   592→      <rect x="78" y="40" width="50" height="70" fill="#0a2030" />
+   593→      <rect x="136" y="55" width="44" height="55" fill="#0a2030" />
+   594→      <g fill="#16c8f3" opacity="0.25">
+   595→        {Array.from({ length: 3 }).map((_, r) =>
+   596→          Array.from({ length: 3 }).map((_, c) => (
+   597→            <rect key={`a-${r}-${c}`} x={26 + c * 14} y={56 + r * 16} width="8" height="10" />
+   598→          ))
+   599→        )}
+   600→        {Array.from({ length: 3 }).map((_, r) =>
+   601→          Array.from({ length: 3 }).map((_, c) => (
+   602→            <rect key={`b-${r}-${c}`} x={84 + c * 14} y={46 + r * 18} width="8" height="10" />
+   603→          ))
+   604→        )}
+   605→      </g>
+   606→      <g stroke="#f5b642" strokeWidth="0.9" fill="none" opacity="0.7">
+   607→        <rect x="22" y="52" width="46" height="6" />
+   608→        <rect x="80" y="42" width="46" height="6" />
+   609→      </g>
+   610→      <path d="M0 118 C 50 105, 80 95, 100 80 S 170 50, 200 42" stroke="#f5b642" strokeWidth="1.6" fill="none" className="dawn-flow" style={{ filter: "drop-shadow(0 0 4px rgba(245,182,66,0.7))" }} />
+   611→    </svg>
+   612→  );
+   613→}
+   614→
+   615→function ScoreRow({
+   616→  label,
+   617→  value,
+   618→  max,
+   619→  color,
+   620→}: {
+   621→  label: string;
+   622→  value: number;
+   623→  max: number;
+   624→  color: "gold" | "cyan";
+   625→}) {
+   626→  const pct = Math.round((value / max) * 100);
+   627→  return (
+   628→    <div className="rounded-md border border-dawn-border bg-dawn-night/40 px-3 py-2">
+   629→      <div className="flex items-center justify-between text-xs">
+   630→        <span className="text-dawn-muted">{label}</span>
+   631→        <span className="font-mono text-dawn-ivory">
+   632→          {value}/{max}
+   633→        </span>
+   634→      </div>
+   635→      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-dawn-void">
+   636→        <div
+   637→          className={cn(
+   638→            "h-full rounded-full",
+   639→            color === "gold" ? "bg-dawn-gold" : "bg-dawn-cyan"
+   640→          )}
+   641→          style={{ width: `${pct}%` }}
+   642→        />
+   643→      </div>
+   644→    </div>
+   645→  );
+   646→}
+   647→
+   648→function MiniStat({ label, sub }: { label: string; sub: string }) {
+   649→  return (
+   650→    <div className="px-4 py-3">
+   651→      <div className="dawn-headline text-2xl text-dawn-gold sm:text-3xl">{label}</div>
+   652→      <div className="mt-1 text-xs text-dawn-muted">{sub}</div>
+   653→    </div>
+   654→  );
+   655→}
+   656→

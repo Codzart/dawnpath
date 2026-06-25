@@ -1,0 +1,2002 @@
+     1→"use client";
+     2→
+     3→/**
+     4→ * DAWNPATH.SOLAR — Discovery Flow view
+     5→ *
+     6→ * Prospect-facing 5-step intelligence workflow:
+     7→ *   Locate → Discover Details → Analyze Surfaces → Build Scenarios → Review & Submit
+     8→ *
+     9→ * Designed to feel like an intelligence workflow (not a form): live input-type
+    10→ * detection with confidence, tactical map, surface-candidate grid, scenario
+    11→ * comparison, and a preliminary opportunity-grade reveal — all backed by the
+    12→ * /api/geocode and /api/leads endpoints.
+    13→ */
+    14→
+    15→import * as React from "react";
+    16→import { motion, AnimatePresence } from "framer-motion";
+    17→import {
+    18→  ArrowLeft,
+    19→  ArrowRight,
+    20→  Building2,
+    21→  Warehouse,
+    22→  Home,
+    23→  Building,
+    24→  Search,
+    25→  Loader2,
+    26→  MapPin,
+    27→  ShieldCheck,
+    28→  Pencil,
+    29→  Check,
+    30→  Radar,
+    31→  Layers,
+    32→  Sun,
+    33→  Battery,
+    34→  PiggyBank,
+    35→  Feather,
+    36→  Zap,
+    37→  Sparkles,
+    38→  Route as RouteIcon,
+    39→  Lock,
+    40→  ArrowUpRight,
+    41→  AlertTriangle,
+    42→} from "lucide-react";
+    43→
+    44→import { GlassCard } from "@/components/dawn/glass-card";
+    45→import { DawnButton } from "@/components/dawn/dawn-button";
+    46→import { GradeBadge, type Grade } from "@/components/dawn/grade-badge";
+    47→import { ConfidenceBar } from "@/components/dawn/confidence-bar";
+    48→import { DawnMap } from "@/components/dawn/dawn-map";
+    49→import { SensitiveContentBanner } from "@/components/dawn/sensitive-content-banner";
+    50→import { useLocale } from "@/components/dawn/locale-provider";
+    51→import { useViewStore } from "@/lib/view-store";
+    52→import { useToast } from "@/hooks/use-toast";
+    53→import { cn } from "@/lib/utils";
+    54→
+    55→import {
+    56→  detectInputType,
+    57→  generateSurfaceCandidates,
+    58→  type AddressInputType,
+    59→  type DetectedInput,
+    60→  type PropertyPreview,
+    61→  type SurfaceCandidate,
+    62→} from "@/lib/addressFinder";
+    63→import { detectSensitiveContent, type SensitiveContentFlag } from "@/lib/i18n";
+    64→import { scoreLead, type LeadInput, type ScoringResult } from "@/lib/scoring";
+    65→
+    66→import { Input } from "@/components/ui/input";
+    67→import { Textarea } from "@/components/ui/textarea";
+    68→import { Label } from "@/components/ui/label";
+    69→import { Checkbox } from "@/components/ui/checkbox";
+    70→import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+    71→import {
+    72→  Select,
+    73→  SelectContent,
+    74→  SelectItem,
+    75→  SelectTrigger,
+    76→  SelectValue,
+    77→} from "@/components/ui/select";
+    78→import { Badge } from "@/components/ui/badge";
+    79→import { Separator } from "@/components/ui/separator";
+    80→import { Progress } from "@/components/ui/progress";
+    81→import {
+    82→  Tooltip,
+    83→  TooltipContent,
+    84→  TooltipProvider,
+    85→  TooltipTrigger,
+    86→} from "@/components/ui/tooltip";
+    87→
+    88→// ---------------------------------------------------------------------------
+    89→// Types
+    90→// ---------------------------------------------------------------------------
+    91→
+    92→export interface DiscoverViewProps {
+    93→  initialScenario: string | null;
+    94→  onNavigate: (view: "landing" | "discover" | "admin" | "partner") => void;
+    95→}
+    96→
+    97→type ScenarioKey = "warehouse" | "commercial" | "residential" | "multi_unit";
+    98→
+    99→interface BlockersState {
+   100→  roofWeight: boolean;
+   101→  structural: boolean;
+   102→  racking: boolean;
+   103→  crane: boolean;
+   104→  membrane: boolean;
+   105→  shade: boolean;
+   106→}
+   107→
+   108→interface ContactState {
+   109→  name: string;
+   110→  email: string;
+   111→  phone: string;
+   112→  role: string;
+   113→  notes: string;
+   114→  consentToContact: boolean;
+   115→  consentToRoute: boolean;
+   116→}
+   117→
+   118→type SubmitState = "idle" | "submitting" | "success" | "error";
+   119→
+   120→interface SubmittedLeadResponse {
+   121→  lead: {
+   122→    id: string;
+   123→    publicId: string;
+   124→    status: string;
+   125→    scenario: string;
+   126→    score: number;
+   127→    confidence: number;
+   128→    opportunityGrade: string;
+   129→    assessmentSummary?: string | null;
+   130→    assignedPartner?: { id: string; name: string; partnerType: string } | null;
+   131→  };
+   132→  scoringResult: ScoringResult;
+   133→  routeDecision: {
+   134→    autoRouted: boolean;
+   135→    partnerName?: string;
+   136→    reason: string;
+   137→  };
+   138→}
+   139→
+   140→// ---------------------------------------------------------------------------
+   141→// Static config
+   142→// ---------------------------------------------------------------------------
+   143→
+   144→const SCENARIOS: Array<{
+   145→  key: ScenarioKey;
+   146→  icon: React.ComponentType<{ className?: string }>;
+   147→  titleKey: string;
+   148→  descKey: string;
+   149→}> = [
+   150→  { key: "warehouse", icon: Warehouse, titleKey: "scenario.warehouse", descKey: "scenario.warehouse.desc" },
+   151→  { key: "commercial", icon: Building2, titleKey: "scenario.commercial", descKey: "scenario.commercial.desc" },
+   152→  { key: "residential", icon: Home, titleKey: "scenario.residential", descKey: "scenario.residential.desc" },
+   153→  { key: "multi_unit", icon: Building, titleKey: "scenario.multi_unit", descKey: "scenario.multi_unit.desc" },
+   154→];
+   155→
+   156→const STEPS = [
+   157→  { n: 1, key: "discover.step.locate" },
+   158→  { n: 2, key: "discover.step.discover" },
+   159→  { n: 3, key: "discover.step.analyze" },
+   160→  { n: 4, key: "discover.step.build" },
+   161→  { n: 5, key: "discover.step.review" },
+   162→];
+   163→
+   164→// Maps UI chip → AddressInputType
+   165→const INPUT_CHIPS: Array<{ type: AddressInputType; label: string }> = [
+   166→  { type: "street_address", label: "Address" },
+   167→  { type: "business", label: "Business" },
+   168→  { type: "website", label: "Website" },
+   169→  { type: "phone", label: "Phone" },
+   170→  { type: "parcel", label: "Parcel" },
+   171→  { type: "coords", label: "Coords" },
+   172→  { type: "pluscode", label: "Plus Code" },
+   173→  { type: "what3words", label: "what3words" },
+   174→  { type: "zip", label: "ZIP" },
+   175→  { type: "free_text", label: "Free-text" },
+   176→];
+   177→
+   178→const BLOCKER_FIELDS: Array<{ key: keyof BlockersState; label: string }> = [
+   179→  { key: "roofWeight", label: "Roof weight / load" },
+   180→  { key: "structural", label: "Structural reinforcement" },
+   181→  { key: "racking", label: "Racking / mounting" },
+   182→  { key: "crane", label: "Crane access" },
+   183→  { key: "membrane", label: "Membrane / warranty" },
+   184→  { key: "shade", label: "Shade / obstruction" },
+   185→];
+   186→
+   187→const SURFACE_LEGEND: Array<{ type: SurfaceCandidate["type"]; label: string; color: string }> = [
+   188→  { type: "roof", label: "Roof", color: "#16c8f3" },
+   189→  { type: "secondary_roof", label: "Secondary roof", color: "#3dd9ff" },
+   190→  { type: "parking", label: "Parking canopy", color: "#f5b642" },
+   191→  { type: "glass_facade", label: "Glass façade", color: "#ffcc68" },
+   192→  { type: "land", label: "Ground mount", color: "#49d38a" },
+   193→];
+   194→
+   195→const CONTACT_ROLES = [
+   196→  "Owner",
+   197→  "Property Manager",
+   198→  "Facilities",
+   199→  "Developer",
+   200→  "Broker",
+   201→  "Other",
+   202→];
+   203→
+   204→// ---------------------------------------------------------------------------
+   205→// Helpers
+   206→// ---------------------------------------------------------------------------
+   207→
+   208→function isScenarioKey(s: string | null | undefined): s is ScenarioKey {
+   209→  return s === "warehouse" || s === "commercial" || s === "residential" || s === "multi_unit";
+   210→}
+   211→
+   212→function suitabilityColor(s: SurfaceCandidate["suitability"]): {
+   213→  text: string;
+   214→  badge: string;
+   215→} {
+   216→  switch (s) {
+   217→    case "Excellent":
+   218→      return { text: "text-dawn-gold", badge: "border-dawn-gold/50 bg-dawn-gold/15 text-dawn-gold" };
+   219→    case "Good":
+   220→      return { text: "text-dawn-cyan", badge: "border-dawn-cyan/50 bg-dawn-cyan/15 text-dawn-cyan" };
+   221→    case "Fair":
+   222→      return { text: "text-dawn-warning", badge: "border-dawn-warning/50 bg-dawn-warning/15 text-dawn-warning" };
+   223→    case "Poor":
+   224→      return { text: "text-dawn-muted", badge: "border-dawn-muted/40 bg-dawn-muted/10 text-dawn-muted" };
+   225→    case "Obstructed":
+   226→      return { text: "text-dawn-danger", badge: "border-dawn-danger/50 bg-dawn-danger/15 text-dawn-danger" };
+   227→  }
+   228→}
+   229→
+   230→function surfaceTypeColor(t: SurfaceCandidate["type"]): string {
+   231→  switch (t) {
+   232→    case "roof": return "#16c8f3";
+   233→    case "secondary_roof": return "#3dd9ff";
+   234→    case "parking": return "#f5b642";
+   235→    case "glass_facade": return "#ffcc68";
+   236→    case "land": return "#49d38a";
+   237→  }
+   238→}
+   239→
+   240→function surfaceTypeLabel(t: SurfaceCandidate["type"]): string {
+   241→  const found = SURFACE_LEGEND.find((s) => s.type === t);
+   242→  return found ? found.label : t;
+   243→}
+   244→
+   245→// ---------------------------------------------------------------------------
+   246→// Main component
+   247→// ---------------------------------------------------------------------------
+   248→
+   249→export function DiscoverView({ initialScenario, onNavigate }: DiscoverViewProps) {
+   250→  const { t, locale, formatCurrency, formatArea, formatNumber } = useLocale();
+   251→  const { openPacket } = useViewStore();
+   252→  const { toast } = useToast();
+   253→
+   254→  // --- Step / scenario state ---
+   255→  const [currentStep, setCurrentStep] = React.useState(1);
+   256→  const [scenario, setScenario] = React.useState<ScenarioKey>(
+   257→    isScenarioKey(initialScenario) ? initialScenario : "commercial"
+   258→  );
+   259→
+   260→  // --- Step 1: locate state ---
+   261→  const [rawQuery, setRawQuery] = React.useState("");
+   262→  const [detected, setDetected] = React.useState<DetectedInput | null>(null);
+   263→  const [geocodeLoading, setGeocodeLoading] = React.useState(false);
+   264→  const [geocodeResults, setGeocodeResults] = React.useState<
+   265→    Array<{ display_name: string; lat: string; lon: string; type: string; importance: number }>
+   266→  >([]);
+   267→  const [preview, setPreview] = React.useState<PropertyPreview | null>(null);
+   268→
+   269→  // --- Step 2: blockers + prior solar ---
+   270→  const [priorSolarAttempt, setPriorSolarAttempt] = React.useState(false);
+   271→  const [blockers, setBlockers] = React.useState<BlockersState>({
+   272→    roofWeight: false,
+   273→    structural: false,
+   274→    racking: false,
+   275→    crane: false,
+   276→    membrane: false,
+   277→    shade: false,
+   278→  });
+   279→  const [editingDetails, setEditingDetails] = React.useState(false);
+   280→  const [editedPreview, setEditedPreview] = React.useState<PropertyPreview | null>(null);
+   281→
+   282→  // --- Step 3: selected surface IDs ---
+   283→  const [selectedSurfaceIds, setSelectedSurfaceIds] = React.useState<Set<string>>(new Set());
+   284→  const [surfaces, setSurfaces] = React.useState<SurfaceCandidate[]>([]);
+   285→
+   286→  // --- Step 4: selected scenario card ---
+   287→  const [selectedScenarioKey, setSelectedScenarioKey] = React.useState<string>("max_production");
+   288→  const [expandedScenario, setExpandedScenario] = React.useState<string | null>(null);
+   289→
+   290→  // --- Step 5: contact + submit ---
+   291→  const [contact, setContact] = React.useState<ContactState>({
+   292→    name: "",
+   293→    email: "",
+   294→    phone: "",
+   295→    role: "Owner",
+   296→    notes: "",
+   297→    consentToContact: false,
+   298→    consentToRoute: false,
+   299→  });
+   300→  const [submitState, setSubmitState] = React.useState<SubmitState>("idle");
+   301→  const [submittedLead, setSubmittedLead] = React.useState<SubmittedLeadResponse | null>(null);
+   302→
+   303→  // --- Live preview score (debounced) ---
+   304→  const [previewScore, setPreviewScore] = React.useState<ScoringResult | null>(null);
+   305→
+   306→  // ----- Live input-type detection (250 ms debounce) -----
+   307→  React.useEffect(() => {
+   308→    if (!rawQuery.trim()) {
+   309→      setDetected(null);
+   310→      return;
+   311→    }
+   312→    const handle = window.setTimeout(() => {
+   313→      setDetected(detectInputType(rawQuery));
+   314→    }, 250);
+   315→    return () => window.clearTimeout(handle);
+   316→  }, [rawQuery]);
+   317→
+   318→  // ----- Generate surface candidates when preview becomes available -----
+   319→  React.useEffect(() => {
+   320→    if (!preview) {
+   321→      setSurfaces([]);
+   322→      setSelectedSurfaceIds(new Set());
+   323→      return;
+   324→    }
+   325→    const cands = generateSurfaceCandidates(scenario, preview.estimatedUsableAreaSqft);
+   326→    setSurfaces(cands);
+   327→    // Default-select Excellent and Good candidates.
+   328→    const defaultIds = new Set<string>(
+   329→      cands.filter((c) => c.suitability === "Excellent" || c.suitability === "Good").map((c) => c.id)
+   330→    );
+   331→    setSelectedSurfaceIds(defaultIds);
+   332→  }, [preview, scenario]);
+   333→
+   334→  // ----- Recompute preview score (debounced) whenever inputs change -----
+   335→  React.useEffect(() => {
+   336→    if (!preview) {
+   337→      setPreviewScore(null);
+   338→      return;
+   339→    }
+   340→    const handle = window.setTimeout(() => {
+   341→      const input: LeadInput = {
+   342→        scenario,
+   343→        propertyType: preview.propertyType,
+   344→        roofType: preview.roofType,
+   345→        yearBuilt: preview.yearBuilt,
+   346→        buildingSqft: preview.buildingSqft,
+   347→        lotSqft: preview.lotSqft,
+   348→        estimatedRoofAreaSqft: preview.estimatedRoofAreaSqft,
+   349→        estimatedUsableAreaSqft: preview.estimatedUsableAreaSqft,
+   350→        estimatedSolarKwdc: preview.estimatedSolarKwdc,
+   351→        estimatedAnnualKwh: preview.estimatedAnnualKwh,
+   352→        estimatedAnnualValue: preview.estimatedAnnualValue,
+   353→        estimatedCarbonOffsetTons: preview.estimatedCarbonOffsetTons,
+   354→        priorSolarAttempt,
+   355→        blockerRoofWeight: blockers.roofWeight,
+   356→        blockerStructural: blockers.structural,
+   357→        blockerRacking: blockers.racking,
+   358→        blockerCrane: blockers.crane,
+   359→        blockerMembrane: blockers.membrane,
+   360→        blockerShade: blockers.shade,
+   361→        consentToContact: contact.consentToContact,
+   362→        consentToRoute: contact.consentToRoute,
+   363→        contactEmail: contact.email,
+   364→        contactName: contact.name,
+   365→        contactPhone: contact.phone,
+   366→      };
+   367→      setPreviewScore(scoreLead(input));
+   368→    }, 250);
+   369→    return () => window.clearTimeout(handle);
+   370→  }, [preview, scenario, priorSolarAttempt, blockers, contact]);
+   371→
+   372→  // ----- Editable preview sync -----
+   373→  const displayPreview = editedPreview || preview;
+   374→
+   375→  // ----- Sensitive content flags (Step 2) -----
+   376→  const sensitiveFlags: SensitiveContentFlag[] = React.useMemo(() => {
+   377→    if (!displayPreview) return [];
+   378→    const text = `${displayPreview.address || ""} ${displayPreview.propertyName || ""} ${contact.notes || ""}`;
+   379→    return detectSensitiveContent(text, locale);
+   380→  }, [displayPreview, contact.notes, locale]);
+   381→
+   382→  // ----- Action handlers -----
+   383→  async function handleLocate() {
+   384→    if (!rawQuery.trim()) {
+   385→      toast({
+   386→        title: "Enter a property query",
+   387→        description: "Type an address, business name, coordinates, or any identifier.",
+   388→        variant: "destructive",
+   389→      });
+   390→      return;
+   391→    }
+   392→    setGeocodeLoading(true);
+   393→    try {
+   394→      const res = await fetch("/api/geocode", {
+   395→        method: "POST",
+   396→        headers: { "Content-Type": "application/json" },
+   397→        body: JSON.stringify({
+   398→          query: rawQuery,
+   399→          detectedType: detected?.type,
+   400→          scenario,
+   401→        }),
+   402→      });
+   403→      if (!res.ok) {
+   404→        const err = await res.json().catch(() => ({}));
+   405→        throw new Error(err?.error || `geocode_failed (${res.status})`);
+   406→      }
+   407→      const data = await res.json();
+   408→      setPreview(data.preview as PropertyPreview);
+   409→      setEditedPreview(null);
+   410→      setGeocodeResults(data.results || []);
+   411→      setCurrentStep(2);
+   412→      toast({
+   413→        title: "Property located",
+   414→        description: `Source: ${data.source === "nominatim" ? "live geocoder" : "intelligence fallback"}.`,
+   415→      });
+   416→    } catch (e) {
+   417→      const msg = e instanceof Error ? e.message : "unknown_error";
+   418→      toast({
+   419→        title: "Couldn't locate that property",
+   420→        description: msg,
+   421→        variant: "destructive",
+   422→      });
+   423→    } finally {
+   424→      setGeocodeLoading(false);
+   425→    }
+   426→  }
+   427→
+   428→  function handleScenarioChange(next: ScenarioKey) {
+   429→    setScenario(next);
+   430→    // If a preview already exists for the old scenario, regenerate by re-running geocode is heavy;
+   431→    // we keep the existing preview (most fields are scenario-agnostic), but regenerate surfaces
+   432→    // via the effect tied to `scenario`.
+   433→  }
+   434→
+   435→  function toggleSurface(id: string) {
+   436→    setSelectedSurfaceIds((prev) => {
+   437→      const next = new Set(prev);
+   438→      if (next.has(id)) next.delete(id);
+   439→      else next.add(id);
+   440→      return next;
+   441→    });
+   442→  }
+   443→
+   444→  function toggleBlocker(key: keyof BlockersState) {
+   445→    setBlockers((prev) => ({ ...prev, [key]: !prev[key] }));
+   446→  }
+   447→
+   448→  // ----- Scenario card (Step 4) builders -----
+   449→  const selectedSurfaces = surfaces.filter((s) => selectedSurfaceIds.has(s.id));
+   450→  const totalSelectedArea = selectedSurfaces.reduce((sum, s) => sum + s.areaSqft, 0);
+   451→  const totalSelectedKwh = selectedSurfaces.reduce((sum, s) => sum + s.estimatedKwh, 0);
+   452→  const totalSelectedKw = +(totalSelectedArea / 100).toFixed(1);
+   453→  const totalSelectedValue = Math.floor(totalSelectedKwh * 0.12);
+   454→
+   455→  const hasStructuralBlocker = blockers.roofWeight || blockers.structural;
+   456→
+   457→  // Compute recommended scenario key
+   458→  const recommendedScenarioKey: string = React.useMemo(() => {
+   459→    if (hasStructuralBlocker) return "lightweight";
+   460→    if ((preview?.estimatedUsableAreaSqft ?? 0) > 20_000) return "max_production";
+   461→    return "best_roi";
+   462→  }, [hasStructuralBlocker, preview]);
+   463→
+   464→  // Auto-select recommended on entering Step 4
+   465→  React.useEffect(() => {
+   466→    if (currentStep === 4) {
+   467→      setSelectedScenarioKey(recommendedScenarioKey);
+   468→    }
+   469→  }, [currentStep, recommendedScenarioKey]);
+   470→
+   471→  interface ScenarioCard {
+   472→    key: string;
+   473→    titleKey: string;
+   474→    icon: React.ComponentType<{ className?: string }>;
+   475→    kwdc: number;
+   476→    annualKwh: number;
+   477→    annualValue: number;
+   478→    paybackYears: number;
+   479→    surfaces: SurfaceCandidate[];
+   480→    show: boolean;
+   481→    blurb: string;
+   482→  }
+   483→
+   484→  const scenarioCards: ScenarioCard[] = React.useMemo(() => {
+   485→    if (!preview) return [];
+   486→    const all = surfaces;
+   487→    const excellent = all.filter((s) => s.suitability === "Excellent");
+   488→    const excellentOrGood = all.filter((s) => s.suitability === "Excellent" || s.suitability === "Good");
+   489→    const lowCapexSurfaces = excellent.slice(0, 1);
+   490→    const lightweightSurfaces = excellentOrGood.slice(0, 1);
+   491→
+   492→    const card = (
+   493→      key: string,
+   494→      titleKey: string,
+   495→      icon: ScenarioCard["icon"],
+   496→      sel: SurfaceCandidate[],
+   497→      blurb: string,
+   498→      payback: number
+   499→    ): ScenarioCard => {
+   500→      const area = sel.reduce((a, b) => a + b.areaSqft, 0);
+   501→      const kwh = sel.reduce((a, b) => a + b.estimatedKwh, 0);
+   502→      const kw = +(area / 100).toFixed(1);
+   503→      const value = Math.floor(kwh * 0.12);
+   504→      return { key, titleKey, icon, kwdc: kw, annualKwh: kwh, annualValue: value, paybackYears: payback, surfaces: sel, show: true, blurb };
+   505→    };
+   506→
+   507→    return [
+   508→      card("max_production", "discover.build.maxProduction", Zap, selectedSurfaces, "Every selected surface, every kilowatt. Highest system size.", 6),
+   509→      card("best_roi", "discover.build.bestRoi", PiggyBank, excellentOrGood, "Balanced surface mix with the strongest payback ratio.", 5),
+   510→      card("low_capex", "discover.build.lowCapex", Layers, lowCapexSurfaces, "Fewer surfaces, lower upfront, fastest cash neutral.", 4),
+   511→      card("resilience", "discover.build.resilience", Battery, selectedSurfaces, "Same array + battery storage for resilience and peak shaving.", 7),
+   512→      {
+   513→        ...card("lightweight", "discover.build.lightweight", Feather, lightweightSurfaces, "Lightweight / flexible PV — engineered for roofs that conventional racks can't load.", 8),
+   514→        show: hasStructuralBlocker,
+   515→      },
+   516→    ].filter((c) => c.show);
+   517→  }, [preview, surfaces, selectedSurfaces, hasStructuralBlocker]);
+   518→
+   519→  // ----- Submit handler -----
+   520→  async function handleSubmit() {
+   521→    if (!preview) return;
+   522→    if (!contact.consentToContact || !contact.consentToRoute) {
+   523→      toast({
+   524→        title: "Consent required",
+   525→        description: "Please accept both consent checkboxes to submit your lead.",
+   526→        variant: "destructive",
+   527→      });
+   528→      return;
+   529→    }
+   530→    if (!contact.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {
+   531→      toast({
+   532→        title: "Valid email required",
+   533→        description: "We need a valid email to deliver your 48-hour path review.",
+   534→        variant: "destructive",
+   535→      });
+   536→      return;
+   537→    }
+   538→    setSubmitState("submitting");
+   539→    try {
+   540→      const payload = {
+   541→        scenario,
+   542→        source: "website",
+   543→        rawQuery,
+   544→        inputType: detected?.type,
+   545→        // Contact
+   546→        contactName: contact.name,
+   547→        contactEmail: contact.email,
+   548→        contactPhone: contact.phone,
+   549→        contactRole: contact.role,
+   550→        consentToContact: contact.consentToContact,
+   551→        consentToRoute: contact.consentToRoute,
+   552→        notes: contact.notes,
+   553→        // Property identity
+   554→        propertyName: displayPreview?.propertyName,
+   555→        address: displayPreview?.address,
+   556→        city: displayPreview?.city,
+   557→        state: displayPreview?.state,
+   558→        postalCode: displayPreview?.postalCode,
+   559→        country: displayPreview?.country,
+   560→        lat: displayPreview?.lat,
+   561→        lng: displayPreview?.lng,
+   562→        // Property attributes
+   563→        propertyType: displayPreview?.propertyType,
+   564→        roofType: displayPreview?.roofType,
+   565→        yearBuilt: displayPreview?.yearBuilt,
+   566→        buildingSqft: displayPreview?.buildingSqft,
+   567→        lotSqft: displayPreview?.lotSqft,
+   568→        estimatedRoofAreaSqft: displayPreview?.estimatedRoofAreaSqft,
+   569→        estimatedUsableAreaSqft: displayPreview?.estimatedUsableAreaSqft,
+   570→        estimatedSolarKwdc: displayPreview?.estimatedSolarKwdc,
+   571→        estimatedAnnualKwh: displayPreview?.estimatedAnnualKwh,
+   572→        estimatedAnnualValue: displayPreview?.estimatedAnnualValue,
+   573→        estimatedCarbonOffsetTons: displayPreview?.estimatedCarbonOffsetTons,
+   574→        priorSolarAttempt,
+   575→        // Blockers
+   576→        blockerRoofWeight: blockers.roofWeight,
+   577→        blockerStructural: blockers.structural,
+   578→        blockerRacking: blockers.racking,
+   579→        blockerCrane: blockers.crane,
+   580→        blockerMembrane: blockers.membrane,
+   581→        blockerShade: blockers.shade,
+   582→        // Selected scenario + surfaces (stored as packetJson server-side via leads route? we pass them as extra context)
+   583→        selectedScenarioKey,
+   584→        selectedSurfaces: selectedSurfaces.map((s) => ({
+   585→          id: s.id,
+   586→          label: s.label,
+   587→          type: s.type,
+   588→          areaSqft: s.areaSqft,
+   589→          suitability: s.suitability,
+   590→          estimatedKwh: s.estimatedKwh,
+   591→        })),
+   592→      };
+   593→      const res = await fetch("/api/leads", {
+   594→        method: "POST",
+   595→        headers: { "Content-Type": "application/json" },
+   596→        body: JSON.stringify(payload),
+   597→      });
+   598→      if (!res.ok) {
+   599→        const err = await res.json().catch(() => ({}));
+   600→        throw new Error(err?.error || `submit_failed (${res.status})`);
+   601→      }
+   602→      const data = (await res.json()) as SubmittedLeadResponse;
+   603→      setSubmittedLead(data);
+   604→      setSubmitState("success");
+   605→      toast({
+   606→        title: "Lead submitted",
+   607→        description: `Opportunity grade ${data.scoringResult.opportunityGrade} • ${data.scoringResult.score}/100.`,
+   608→      });
+   609→    } catch (e) {
+   610→      const msg = e instanceof Error ? e.message : "unknown_error";
+   611→      setSubmitState("error");
+   612→      toast({
+   613→        title: "Submission failed",
+   614→        description: msg,
+   615→        variant: "destructive",
+   616→      });
+   617→    }
+   618→  }
+   619→
+   620→  // ----- Step navigation -----
+   621→  function nextStep() {
+   622→    setCurrentStep((s) => Math.min(5, s + 1));
+   623→  }
+   624→  function prevStep() {
+   625→    setCurrentStep((s) => Math.max(1, s - 1));
+   626→  }
+   627→
+   628→  // ---------------------------------------------------------------------------
+   629→  // Render
+   630→  // ---------------------------------------------------------------------------
+   631→
+   632→  return (
+   633→    <div className="relative">
+   634→      {/* Horizon background */}
+   635→      <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] dawn-horizon-soft" aria-hidden />
+   636→
+   637→      <div className="relative mx-auto w-full max-w-7xl px-4 pb-24 pt-10 sm:px-6 lg:px-8 lg:pt-14">
+   638→        {/* ===================== HEADER ===================== */}
+   639→        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+   640→          <div className="max-w-2xl">
+   641→            <div className="dawn-eyebrow mb-3 flex items-center gap-2">
+   642→              <Radar className="size-3.5 text-dawn-cyan" />
+   643→              <span>Discovery</span>
+   644→            </div>
+   645→            <h1 className="dawn-headline text-3xl text-dawn-ivory sm:text-4xl lg:text-5xl">
+   646→              {t("discover.title")}
+   647→            </h1>
+   648→            <p className="mt-3 text-sm text-dawn-muted sm:text-base">
+   649→              A five-step intelligence workflow. Locate your property, surface every
+   650→              kilowatt, and let DawnPath score and route your opportunity to the
+   651→              right regional partner — within 48 hours.
+   652→            </p>
+   653→          </div>
+   654→          <div className="flex shrink-0 items-center gap-2">
+   655→            {currentStep > 1 && submitState !== "success" && (
+   656→              <DawnButton variant="ghost-gold" size="sm" onClick={prevStep}>
+   657→                <ArrowLeft className="size-4" />
+   658→                Back
+   659→              </DawnButton>
+   660→            )}
+   661→            <DawnButton variant="ghost-gold" size="sm" onClick={() => onNavigate("landing")}>
+   662→              Save &amp; Exit
+   663→            </DawnButton>
+   664→          </div>
+   665→        </div>
+   666→
+   667→        {/* ===================== STEP INDICATOR ===================== */}
+   668→        <StepIndicator currentStep={currentStep} />
+   669→
+   670→        {/* ===================== STEP CONTENT ===================== */}
+   671→        <AnimatePresence mode="wait">
+   672→          <motion.div
+   673→            key={currentStep + (submitState === "success" ? "-success" : "")}
+   674→            initial={{ opacity: 0, y: 12 }}
+   675→            animate={{ opacity: 1, y: 0 }}
+   676→            exit={{ opacity: 0, y: -8 }}
+   677→            transition={{ duration: 0.28, ease: "easeOut" }}
+   678→          >
+   679→            {submitState === "success" && submittedLead ? (
+   680→              <SuccessState
+   681→                lead={submittedLead}
+   682→                onViewPacket={() => openPacket(submittedLead.lead.id, "owner")}
+   683→                onHome={() => onNavigate("landing")}
+   684→              />
+   685→            ) : currentStep === 1 ? (
+   686→              <LocateStep
+   687→                scenario={scenario}
+   688→                onScenarioChange={handleScenarioChange}
+   689→                rawQuery={rawQuery}
+   690→                onRawQueryChange={setRawQuery}
+   691→                detected={detected}
+   692→                geocodeLoading={geocodeLoading}
+   693→                onLocate={handleLocate}
+   694→                preview={preview}
+   695→                geocodeResults={geocodeResults}
+   696→                t={t}
+   697→              />
+   698→            ) : currentStep === 2 ? (
+   699→              displayPreview ? (
+   700→                <DiscoverStep
+   701→                  preview={displayPreview}
+   702→                  editing={editingDetails}
+   703→                  onToggleEdit={() => setEditingDetails((v) => !v)}
+   704→                  onEdit={(patch) =>
+   705→                    setEditedPreview((prev) => ({ ...(prev || preview), ...patch } as PropertyPreview))
+   706→                  }
+   707→                  onResetEdit={() => {
+   708→                    setEditedPreview(null);
+   709→                    setEditingDetails(false);
+   710→                  }}
+   711→                  priorSolarAttempt={priorSolarAttempt}
+   712→                  onPriorSolarAttemptChange={setPriorSolarAttempt}
+   713→                  blockers={blockers}
+   714→                  onToggleBlocker={toggleBlocker}
+   715→                  sensitiveFlags={sensitiveFlags}
+   716→                  onContinue={nextStep}
+   717→                  t={t}
+   718→                  formatArea={formatArea}
+   719→                  formatCurrency={formatCurrency}
+   720→                  formatNumber={formatNumber}
+   721→                />
+   722→              ) : (
+   723→                <EmptyStep onBack={prevStep} label="Locate a property first to discover its details." />
+   724→              )
+   725→            ) : currentStep === 3 ? (
+   726→              displayPreview ? (
+   727→                <AnalyzeStep
+   728→                  surfaces={surfaces}
+   729→                  selectedSurfaceIds={selectedSurfaceIds}
+   730→                  onToggleSurface={toggleSurface}
+   731→                  onContinue={nextStep}
+   732→                  t={t}
+   733→                  formatArea={formatArea}
+   734→                  formatNumber={formatNumber}
+   735→                />
+   736→              ) : (
+   737→                <EmptyStep onBack={prevStep} label="Locate a property first to analyze its surfaces." />
+   738→              )
+   739→            ) : currentStep === 4 ? (
+   740→              <BuildStep
+   741→                cards={scenarioCards}
+   742→                selectedKey={selectedScenarioKey}
+   743→                onSelect={setSelectedScenarioKey}
+   744→                recommendedKey={recommendedScenarioKey}
+   745→                expandedKey={expandedScenario}
+   746→                onToggleExpand={(k) => setExpandedScenario((prev) => (prev === k ? null : k))}
+   747→                onContinue={nextStep}
+   748→                t={t}
+   749→                formatCurrency={formatCurrency}
+   750→                formatNumber={formatNumber}
+   751→              />
+   752→            ) : currentStep === 5 ? (
+   753→              <ReviewStep
+   754→                previewScore={previewScore}
+   755→                contact={contact}
+   756→                onContactChange={(patch) => setContact((prev) => ({ ...prev, ...patch }))}
+   757→                submitState={submitState}
+   758→                onSubmit={handleSubmit}
+   759→                t={t}
+   760→                formatCurrency={formatCurrency}
+   761→              />
+   762→            ) : null}
+   763→          </motion.div>
+   764→        </AnimatePresence>
+   765→      </div>
+   766→    </div>
+   767→  );
+   768→}
+   769→
+   770→// ===========================================================================
+   771→// Step indicator
+   772→// ===========================================================================
+   773→
+   774→function StepIndicator({ currentStep }: { currentStep: number }) {
+   775→  const { t } = useLocale();
+   776→  return (
+   777→    <div className="mt-8 flex flex-wrap items-center gap-2 sm:gap-3">
+   778→      {STEPS.map((s, i) => {
+   779→        const isCurrent = s.n === currentStep;
+   780→        const isComplete = s.n < currentStep;
+   781→        return (
+   782→          <React.Fragment key={s.n}>
+   783→            <div
+   784→              className={cn(
+   785→                "flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+   786→                isCurrent && "border-dawn-gold/60 bg-dawn-gold/15 text-dawn-gold dawn-glow-gold",
+   787→                isComplete && "border-dawn-cyan/50 bg-dawn-cyan/10 text-dawn-cyan",
+   788→                !isCurrent && !isComplete && "border-dawn-border bg-dawn-night/40 text-dawn-muted"
+   789→              )}
+   790→            >
+   791→              <span
+   792→                className={cn(
+   793→                  "flex size-5 items-center justify-center rounded-full text-[10px] font-mono",
+   794→                  isCurrent && "bg-dawn-gold text-dawn-void",
+   795→                  isComplete && "bg-dawn-cyan text-dawn-void",
+   796→                  !isCurrent && !isComplete && "bg-white/8 text-dawn-muted"
+   797→                )}
+   798→              >
+   799→                {isComplete ? <Check className="size-3" /> : s.n}
+   800→              </span>
+   801→              <span className="hidden sm:inline">{t(s.key)}</span>
+   802→            </div>
+   803→            {i < STEPS.length - 1 && (
+   804→              <div
+   805→                className={cn(
+   806→                  "h-px w-4 sm:w-8",
+   807→                  s.n < currentStep ? "bg-dawn-cyan/40" : "bg-dawn-border/60"
+   808→                )}
+   809→              />
+   810→            )}
+   811→          </React.Fragment>
+   812→        );
+   813→      })}
+   814→    </div>
+   815→  );
+   816→}
+   817→
+   818→// ===========================================================================
+   819→// Empty step (defensive fallback)
+   820→// ===========================================================================
+   821→
+   822→function EmptyStep({ onBack, label }: { onBack: () => void; label: string }) {
+   823→  return (
+   824→    <GlassCard padding="lg" className="flex flex-col items-center gap-4 text-center">
+   825→      <AlertTriangle className="size-6 text-dawn-warning" />
+   826→      <p className="text-sm text-dawn-muted">{label}</p>
+   827→      <DawnButton variant="ghost-gold" size="sm" onClick={onBack}>
+   828→        <ArrowLeft className="size-4" />
+   829→        Back to Locate
+   830→      </DawnButton>
+   831→    </GlassCard>
+   832→  );
+   833→}
+   834→
+   835→// ===========================================================================
+   836→// Step 1 — LOCATE
+   837→// ===========================================================================
+   838→
+   839→interface LocateStepProps {
+   840→  scenario: ScenarioKey;
+   841→  onScenarioChange: (s: ScenarioKey) => void;
+   842→  rawQuery: string;
+   843→  onRawQueryChange: (v: string) => void;
+   844→  detected: DetectedInput | null;
+   845→  geocodeLoading: boolean;
+   846→  onLocate: () => void;
+   847→  preview: PropertyPreview | null;
+   848→  geocodeResults: Array<{ display_name: string; lat: string; lon: string; type: string; importance: number }>;
+   849→  t: (k: string) => string;
+   850→}
+   851→
+   852→function LocateStep({
+   853→  scenario,
+   854→  onScenarioChange,
+   855→  rawQuery,
+   856→  onRawQueryChange,
+   857→  detected,
+   858→  geocodeLoading,
+   859→  onLocate,
+   860→  preview,
+   861→  t,
+   862→}: LocateStepProps) {
+   863→  return (
+   864→    <div className="grid gap-6 lg:grid-cols-5">
+   865→      {/* Scenario + Finder */}
+   866→      <div className="lg:col-span-3">
+   867→        <GlassCard padding="lg" glow="cyan">
+   868→          {/* Scenario selector */}
+   869→          <div className="mb-6">
+   870→            <div className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+   871→              <Layers className="size-3.5" />
+   872→              Property Scenario
+   873→            </div>
+   874→            <RadioGroup
+   875→              value={scenario}
+   876→              onValueChange={(v) => isScenarioKey(v) && onScenarioChange(v)}
+   877→              className="grid gap-3 sm:grid-cols-2"
+   878→            >
+   879→              {SCENARIOS.map(({ key, icon: Icon, titleKey, descKey }) => (
+   880→                <label
+   881→                  key={key}
+   882→                  className={cn(
+   883→                    "group relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-all",
+   884→                    scenario === key
+   885→                      ? "border-dawn-gold/60 bg-dawn-gold/8 dawn-glow-gold"
+   886→                      : "border-dawn-border bg-dawn-night/40 hover:border-dawn-cyan/40"
+   887→                  )}
+   888→                >
+   889→                  <RadioGroupItem value={key} className="sr-only" />
+   890→                  <span
+   891→                    className={cn(
+   892→                      "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md",
+   893→                      scenario === key ? "bg-dawn-gold/20 text-dawn-gold" : "bg-white/5 text-dawn-muted"
+   894→                    )}
+   895→                  >
+   896→                    <Icon className="size-4" />
+   897→                  </span>
+   898→                  <span className="flex-1">
+   899→                    <span className="block text-sm font-medium text-dawn-ivory">{t(titleKey)}</span>
+   900→                    <span className="mt-0.5 block text-xs leading-snug text-dawn-muted">{t(descKey)}</span>
+   901→                  </span>
+   902→                  {scenario === key && (
+   903→                    <Check className="absolute right-2 top-2 size-3.5 text-dawn-gold" />
+   904→                  )}
+   905→                </label>
+   906→              ))}
+   907→            </RadioGroup>
+   908→          </div>
+   909→
+   910→          <Separator className="my-2 bg-dawn-border/60" />
+   911→
+   912→          {/* Intelligent address finder */}
+   913→          <div className="mt-5">
+   914→            <div className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+   915→              <Search className="size-3.5" />
+   916→              Intelligent Property Finder
+   917→            </div>
+   918→            <div className="flex flex-col gap-3 sm:flex-row">
+   919→              <div className="relative flex-1">
+   920→                <Input
+   921→                  value={rawQuery}
+   922→                  onChange={(e) => onRawQueryChange(e.target.value)}
+   923→                  placeholder={t("discover.locate.inputPlaceholder")}
+   924→                  onKeyDown={(e) => {
+   925→                    if (e.key === "Enter" && !geocodeLoading) onLocate();
+   926→                  }}
+   927→                  className="h-11 border-dawn-border bg-dawn-void/60 text-sm text-dawn-ivory placeholder:text-dawn-muted/70 focus-visible:border-dawn-gold/60 focus-visible:ring-dawn-gold/30"
+   928→                  aria-label="Property query"
+   929→                />
+   930→                {detected && (
+   931→                  <div className="absolute -bottom-5 right-1 flex items-center gap-1.5 text-[10px] font-mono text-dawn-muted">
+   932→                    <span className="capitalize">{detected.type.replace(/_/g, " ")}</span>
+   933→                    <span>·</span>
+   934→                    <span>{Math.round(detected.confidence * 100)}%</span>
+   935→                  </div>
+   936→                )}
+   937→              </div>
+   938→              <DawnButton
+   939→                variant="gold"
+   940→                size="lg"
+   941→                onClick={onLocate}
+   942→                disabled={geocodeLoading || !rawQuery.trim()}
+   943→                className="shrink-0"
+   944→              >
+   945→                {geocodeLoading ? (
+   946→                  <Loader2 className="size-4 animate-spin" />
+   947→                ) : (
+   948→                  <Search className="size-4" />
+   949→                )}
+   950→                {t("discover.locate.cta")}
+   951→              </DawnButton>
+   952→            </div>
+   953→
+   954→            {/* Detected hint + confidence */}
+   955→            {detected && (
+   956→              <div className="mt-7 rounded-md border border-dawn-cyan/30 bg-dawn-cyan/5 p-3">
+   957→                <div className="mb-2 flex flex-wrap items-center gap-2">
+   958→                  <Badge className="border-dawn-cyan/40 bg-dawn-cyan/15 text-dawn-cyan">
+   959→                    {t("discover.locate.detected")}: {detected.type.replace(/_/g, " ")}
+   960→                  </Badge>
+   961→                  <span className="font-mono text-[10px] text-dawn-muted">
+   962→                    {Math.round(detected.confidence * 100)}% confidence
+   963→                  </span>
+   964→                </div>
+   965→                <p className="text-xs text-dawn-ivory/90">{detected.hint}</p>
+   966→                <div className="mt-2">
+   967→                  <Progress
+   968→                    value={Math.round(detected.confidence * 100)}
+   969→                    className="h-1 bg-white/8 [&_[data-slot=progress-indicator]]:bg-dawn-cyan"
+   970→                  />
+   971→                </div>
+   972→              </div>
+   973→            )}
+   974→
+   975→            {/* Input type chips */}
+   976→            <div className="mt-5">
+   977→              <div className="mb-2 text-[10px] font-medium uppercase tracking-wider text-dawn-muted">
+   978→                Accepted input types — broadest range &amp; scope
+   979→              </div>
+   980→              <div className="flex flex-wrap gap-1.5">
+   981→                {INPUT_CHIPS.map((chip) => {
+   982→                  const active = detected?.type === chip.type;
+   983→                  return (
+   984→                    <span
+   985→                      key={chip.type}
+   986→                      className={cn(
+   987→                        "rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition-all",
+   988→                        active
+   989→                          ? "border-dawn-gold/60 bg-dawn-gold/15 text-dawn-gold"
+   990→                          : "border-dawn-border bg-dawn-night/40 text-dawn-muted"
+   991→                      )}
+   992→                    >
+   993→                      {chip.label}
+   994→                    </span>
+   995→                  );
+   996→                })}
+   997→              </div>
+   998→            </div>
+   999→
+  1000→            <p className="mt-4 text-xs text-dawn-muted">
+  1001→              <span className="text-dawn-cyan">Try:</span> {t("discover.locate.tryExamples")}
+  1002→            </p>
+  1003→          </div>
+  1004→        </GlassCard>
+  1005→      </div>
+  1006→
+  1007→      {/* Map preview */}
+  1008→      <div className="lg:col-span-2">
+  1009→        <GlassCard padding="md" variant="panel-2" glow={preview ? "gold" : "none"}>
+  1010→          <div className="mb-3 flex items-center justify-between">
+  1011→            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1012→              <MapPin className="size-3.5 text-dawn-gold" />
+  1013→              Site Preview
+  1014→            </div>
+  1015→            {preview && (
+  1016→              <Badge className="border-dawn-success/40 bg-dawn-success/10 text-dawn-success">
+  1017→                <ShieldCheck className="mr-1 size-3" />
+  1018→                Verified
+  1019→              </Badge>
+  1020→            )}
+  1021→          </div>
+  1022→          {preview ? (
+  1023→            <DawnMap
+  1024→              lat={preview.lat}
+  1025→              lng={preview.lng}
+  1026→              propertyName={preview.propertyName}
+  1027→              address={preview.address}
+  1028→              zoom={17}
+  1029→              className="h-[320px]"
+  1030→            />
+  1031→          ) : (
+  1032→            <div className="flex h-[320px] flex-col items-center justify-center gap-3 rounded-xl border border-dawn-border bg-dawn-void/60 text-center">
+  1033→              <div className="absolute inset-0 dawn-grid-bg opacity-30" />
+  1034→              <MapPin className="relative size-8 text-dawn-muted/60" />
+  1035→              <p className="relative max-w-[220px] text-xs text-dawn-muted">
+  1036→                Your tactical map appears here once a property is located.
+  1037→              </p>
+  1038→            </div>
+  1039→          )}
+  1040→          {preview && (
+  1041→            <div className="mt-3 space-y-1">
+  1042→              <div className="truncate text-sm font-medium text-dawn-ivory">{preview.propertyName}</div>
+  1043→              <div className="truncate text-xs text-dawn-muted">{preview.address}</div>
+  1044→              <div className="font-mono text-[10px] text-dawn-cyan">
+  1045→                {preview.lat.toFixed(5)}, {preview.lng.toFixed(5)}
+  1046→              </div>
+  1047→            </div>
+  1048→          )}
+  1049→        </GlassCard>
+  1050→      </div>
+  1051→    </div>
+  1052→  );
+  1053→}
+  1054→
+  1055→// ===========================================================================
+  1056→// Step 2 — DISCOVER DETAILS
+  1057→// ===========================================================================
+  1058→
+  1059→interface DiscoverStepProps {
+  1060→  preview: PropertyPreview;
+  1061→  editing: boolean;
+  1062→  onToggleEdit: () => void;
+  1063→  onEdit: (patch: Partial<PropertyPreview>) => void;
+  1064→  onResetEdit: () => void;
+  1065→  priorSolarAttempt: boolean;
+  1066→  onPriorSolarAttemptChange: (v: boolean) => void;
+  1067→  blockers: BlockersState;
+  1068→  onToggleBlocker: (k: keyof BlockersState) => void;
+  1069→  sensitiveFlags: SensitiveContentFlag[];
+  1070→  onContinue: () => void;
+  1071→  t: (k: string) => string;
+  1072→  formatArea: (n: number) => string;
+  1073→  formatCurrency: (n: number) => string;
+  1074→  formatNumber: (n: number) => string;
+  1075→}
+  1076→
+  1077→function DiscoverStep({
+  1078→  preview,
+  1079→  editing,
+  1080→  onToggleEdit,
+  1081→  onEdit,
+  1082→  onResetEdit,
+  1083→  priorSolarAttempt,
+  1084→  onPriorSolarAttemptChange,
+  1085→  blockers,
+  1086→  onToggleBlocker,
+  1087→  sensitiveFlags,
+  1088→  onContinue,
+  1089→  t,
+  1090→  formatArea,
+  1091→  formatCurrency,
+  1092→  formatNumber,
+  1093→}: DiscoverStepProps) {
+  1094→  // Detail rows derived from preview.
+  1095→  const rows: Array<{ label: string; value: string; field?: keyof PropertyPreview; raw?: number; isArea?: boolean; isCurrency?: boolean; isNumber?: boolean }> = [
+  1096→    { label: "Property type", value: preview.propertyType, field: "propertyType" },
+  1097→    { label: "Roof type", value: preview.roofType, field: "roofType" },
+  1098→    { label: "Year built", value: String(preview.yearBuilt), field: "yearBuilt" },
+  1099→    { label: "Building area", value: formatArea(preview.buildingSqft), raw: preview.buildingSqft, field: "buildingSqft", isArea: true },
+  1100→    { label: "Lot area", value: formatArea(preview.lotSqft), raw: preview.lotSqft, field: "lotSqft", isArea: true },
+  1101→    { label: "Roof area", value: formatArea(preview.estimatedRoofAreaSqft), raw: preview.estimatedRoofAreaSqft, field: "estimatedRoofAreaSqft", isArea: true },
+  1102→    { label: "Usable area", value: formatArea(preview.estimatedUsableAreaSqft), raw: preview.estimatedUsableAreaSqft, field: "estimatedUsableAreaSqft", isArea: true },
+  1103→    { label: "Solar kW DC", value: `${formatNumber(preview.estimatedSolarKwdc)} kW`, raw: preview.estimatedSolarKwdc, field: "estimatedSolarKwdc", isNumber: true },
+  1104→    { label: "Annual production", value: `${formatNumber(preview.estimatedAnnualKwh)} kWh`, raw: preview.estimatedAnnualKwh, field: "estimatedAnnualKwh", isNumber: true },
+  1105→    { label: "Annual value", value: formatCurrency(preview.estimatedAnnualValue), raw: preview.estimatedAnnualValue, field: "estimatedAnnualValue", isCurrency: true },
+  1106→    { label: "Carbon offset", value: `${formatNumber(preview.estimatedCarbonOffsetTons)} t/yr`, raw: preview.estimatedCarbonOffsetTons, field: "estimatedCarbonOffsetTons", isNumber: true },
+  1107→    { label: "Utility provider", value: preview.utilityProvider, field: "utilityProvider" },
+  1108→  ];
+  1109→
+  1110→  return (
+  1111→    <div className="space-y-4">
+  1112→      {sensitiveFlags.length > 0 && <SensitiveContentBanner flags={sensitiveFlags} />}
+  1113→
+  1114→      <div className="grid gap-4 lg:grid-cols-3">
+  1115→        {/* LEFT: Property identity */}
+  1116→        <GlassCard padding="md" variant="panel-2">
+  1117→          <div className="mb-3 flex items-center justify-between">
+  1118→            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1119→              <Building2 className="size-3.5 text-dawn-gold" />
+  1120→              Property Identity
+  1121→            </div>
+  1122→            <Badge className="border-dawn-success/40 bg-dawn-success/10 text-dawn-success">
+  1123→              <ShieldCheck className="mr-1 size-3" />
+  1124→              Verified
+  1125→            </Badge>
+  1126→          </div>
+  1127→          {editing ? (
+  1128→            <div className="space-y-2">
+  1129→              <LabeledInput label="Property name" value={preview.propertyName} onChange={(v) => onEdit({ propertyName: v })} />
+  1130→              <LabeledInput label="Address" value={preview.address} onChange={(v) => onEdit({ address: v })} />
+  1131→              <div className="grid grid-cols-2 gap-2">
+  1132→                <LabeledInput label="City" value={preview.city} onChange={(v) => onEdit({ city: v })} />
+  1133→                <LabeledInput label="State" value={preview.state} onChange={(v) => onEdit({ state: v })} />
+  1134→              </div>
+  1135→              <div className="grid grid-cols-2 gap-2">
+  1136→                <LabeledInput label="Postal" value={preview.postalCode} onChange={(v) => onEdit({ postalCode: v })} />
+  1137→                <LabeledInput label="Country" value={preview.country} onChange={(v) => onEdit({ country: v })} />
+  1138→              </div>
+  1139→              <div className="flex gap-2 pt-1">
+  1140→                <DawnButton variant="cyan" size="sm" onClick={onToggleEdit}>
+  1141→                  <Check className="size-3.5" />
+  1142→                  Done
+  1143→                </DawnButton>
+  1144→                <DawnButton variant="ghost-gold" size="sm" onClick={onResetEdit}>
+  1145→                  Reset
+  1146→                </DawnButton>
+  1147→              </div>
+  1148→            </div>
+  1149→          ) : (
+  1150→            <div>
+  1151→              <div className="text-base font-semibold text-dawn-ivory">{preview.propertyName}</div>
+  1152→              <div className="mt-1 text-sm text-dawn-muted">{preview.address}</div>
+  1153→              <div className="mt-0.5 text-sm text-dawn-muted">
+  1154→                {preview.city}, {preview.state} {preview.postalCode}
+  1155→              </div>
+  1156→              <div className="mt-0.5 text-xs font-mono text-dawn-cyan">
+  1157→                {preview.lat.toFixed(5)}, {preview.lng.toFixed(5)}
+  1158→              </div>
+  1159→              <button
+  1160→                type="button"
+  1161→                onClick={onToggleEdit}
+  1162→                className="mt-3 inline-flex items-center gap-1 text-xs text-dawn-gold hover:underline"
+  1163→              >
+  1164→                <Pencil className="size-3" />
+  1165→                Edit identity
+  1166→              </button>
+  1167→            </div>
+  1168→          )}
+  1169→        </GlassCard>
+  1170→
+  1171→        {/* CENTER: Map */}
+  1172→        <div className="lg:col-span-1">
+  1173→          <DawnMap
+  1174→            lat={preview.lat}
+  1175→            lng={preview.lng}
+  1176→            propertyName={preview.propertyName}
+  1177→            address={preview.address}
+  1178→            zoom={18}
+  1179→            className="h-full min-h-[280px]"
+  1180→          />
+  1181→        </div>
+  1182→
+  1183→        {/* RIGHT: Discovered details */}
+  1184→        <GlassCard padding="md" variant="panel-2" glow="cyan">
+  1185→          <div className="mb-3 flex items-center justify-between">
+  1186→            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1187→              <Radar className="size-3.5 text-dawn-cyan" />
+  1188→              {t("discover.discover.title")}
+  1189→            </div>
+  1190→            <button
+  1191→              type="button"
+  1192→              onClick={onToggleEdit}
+  1193→              className="inline-flex items-center gap-1 text-xs text-dawn-gold hover:underline"
+  1194→            >
+  1195→              <Pencil className="size-3" />
+  1196→              {editing ? "Editing…" : "Edit All"}
+  1197→            </button>
+  1198→          </div>
+  1199→
+  1200→          <div className="space-y-1.5">
+  1201→            {rows.map((row) => (
+  1202→              <div
+  1203→                key={row.label}
+  1204→                className="flex items-start justify-between gap-3 border-b border-dawn-border/40 py-1.5 last:border-b-0"
+  1205→              >
+  1206→                <span className="text-xs text-dawn-muted">{row.label}</span>
+  1207→                <span className="flex items-center gap-1.5 text-right text-xs font-medium text-dawn-ivory">
+  1208→                  {row.value}
+  1209→                  <Check className="size-3 shrink-0 text-dawn-success" />
+  1210→                </span>
+  1211→              </div>
+  1212→            ))}
+  1213→          </div>
+  1214→
+  1215→          <div className="mt-4 rounded-md border border-dawn-cyan/20 bg-dawn-cyan/5 p-2.5 text-[11px] leading-snug text-dawn-muted">
+  1216→            {t("discover.discover.autofillNote")}
+  1217→          </div>
+  1218→
+  1219→          <div className="mt-3">
+  1220→            <ConfidenceBar
+  1221→              value={preview.confidence}
+  1222→              label={t("discover.discover.confidence")}
+  1223→              color="cyan"
+  1224→            />
+  1225→          </div>
+  1226→        </GlassCard>
+  1227→      </div>
+  1228→
+  1229→      {/* Blockers + prior solar */}
+  1230→      <div className="grid gap-4 lg:grid-cols-3">
+  1231→        <GlassCard padding="md" className="lg:col-span-2">
+  1232→          <div className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1233→            <AlertTriangle className="size-3.5 text-dawn-warning" />
+  1234→            Known Constructability Blockers
+  1235→          </div>
+  1236→          <div className="grid gap-2 sm:grid-cols-2">
+  1237→            {BLOCKER_FIELDS.map(({ key, label }) => (
+  1238→              <label
+  1239→                key={key}
+  1240→                className={cn(
+  1241→                  "flex cursor-pointer items-center gap-2.5 rounded-md border p-2.5 transition-all",
+  1242→                  blockers[key]
+  1243→                    ? "border-dawn-warning/50 bg-dawn-warning/10"
+  1244→                    : "border-dawn-border bg-dawn-night/30 hover:border-dawn-cyan/30"
+  1245→                )}
+  1246→              >
+  1247→                <Checkbox
+  1248→                  checked={blockers[key]}
+  1249→                  onCheckedChange={() => onToggleBlocker(key)}
+  1250→                  className="border-dawn-border data-[state=checked]:bg-dawn-warning data-[state=checked]:text-dawn-void"
+  1251→                />
+  1252→                <span className="text-xs text-dawn-ivory">{label}</span>
+  1253→              </label>
+  1254→            ))}
+  1255→          </div>
+  1256→        </GlassCard>
+  1257→
+  1258→        <GlassCard padding="md" variant="panel-2">
+  1259→          <div className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1260→            <Sparkles className="size-3.5 text-dawn-gold" />
+  1261→            Solar History
+  1262→          </div>
+  1263→          <label
+  1264→            className={cn(
+  1265→              "flex cursor-pointer items-start gap-2.5 rounded-md border p-3 transition-all",
+  1266→              priorSolarAttempt
+  1267→                ? "border-dawn-gold/50 bg-dawn-gold/8"
+  1268→                : "border-dawn-border bg-dawn-night/30"
+  1269→            )}
+  1270→          >
+  1271→            <Checkbox
+  1272→              checked={priorSolarAttempt}
+  1273→              onCheckedChange={(v) => onPriorSolarAttemptChange(Boolean(v))}
+  1274→              className="mt-0.5 border-dawn-border data-[state=checked]:bg-dawn-gold data-[state=checked]:text-dawn-void"
+  1275→            />
+  1276→            <span className="text-xs text-dawn-ivory">
+  1277→              <span className="block font-medium">Prior solar attempt / bid?</span>
+  1278→              <span className="mt-0.5 block text-dawn-muted">
+  1279→                DawnPath re-examines surfaces conventional bids dismissed.
+  1280→              </span>
+  1281→            </span>
+  1282→          </label>
+  1283→        </GlassCard>
+  1284→      </div>
+  1285→
+  1286→      {/* Continue */}
+  1287→      <div className="flex justify-end">
+  1288→        <DawnButton variant="gold" size="lg" onClick={onContinue}>
+  1289→          Continue to Surface Analysis
+  1290→          <ArrowRight className="size-4" />
+  1291→        </DawnButton>
+  1292→      </div>
+  1293→    </div>
+  1294→  );
+  1295→}
+  1296→
+  1297→function LabeledInput({
+  1298→  label,
+  1299→  value,
+  1300→  onChange,
+  1301→}: {
+  1302→  label: string;
+  1303→  value: string;
+  1304→  onChange: (v: string) => void;
+  1305→}) {
+  1306→  return (
+  1307→    <Label className="block">
+  1308→      <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-dawn-muted">
+  1309→        {label}
+  1310→      </span>
+  1311→      <Input
+  1312→        value={value}
+  1313→        onChange={(e) => onChange(e.target.value)}
+  1314→        className="h-8 border-dawn-border bg-dawn-void/60 text-xs text-dawn-ivory focus-visible:border-dawn-gold/50 focus-visible:ring-dawn-gold/30"
+  1315→      />
+  1316→    </Label>
+  1317→  );
+  1318→}
+  1319→
+  1320→// ===========================================================================
+  1321→// Step 3 — ANALYZE SURFACES
+  1322→// ===========================================================================
+  1323→
+  1324→interface AnalyzeStepProps {
+  1325→  surfaces: SurfaceCandidate[];
+  1326→  selectedSurfaceIds: Set<string>;
+  1327→  onToggleSurface: (id: string) => void;
+  1328→  onContinue: () => void;
+  1329→  t: (k: string) => string;
+  1330→  formatArea: (n: number) => string;
+  1331→  formatNumber: (n: number) => string;
+  1332→}
+  1333→
+  1334→function AnalyzeStep({
+  1335→  surfaces,
+  1336→  selectedSurfaceIds,
+  1337→  onToggleSurface,
+  1338→  onContinue,
+  1339→  t,
+  1340→  formatArea,
+  1341→  formatNumber,
+  1342→}: AnalyzeStepProps) {
+  1343→  const selected = surfaces.filter((s) => selectedSurfaceIds.has(s.id));
+  1344→  const totalUsable = selected.reduce((sum, s) => sum + s.areaSqft, 0);
+  1345→  const totalKwh = selected.reduce((sum, s) => sum + s.estimatedKwh, 0);
+  1346→  const avgSuitability =
+  1347→    selected.length > 0
+  1348→      ? Math.round(selected.reduce((sum, s) => sum + s.suitabilityScore, 0) / selected.length)
+  1349→      : 0;
+  1350→
+  1351→  const suitabilityTier =
+  1352→    avgSuitability >= 85 ? "High" : avgSuitability >= 70 ? "Strong" : avgSuitability >= 50 ? "Fair" : "Low";
+  1353→  const tierColor =
+  1354→    suitabilityTier === "High" ? "text-dawn-gold" :
+  1355→    suitabilityTier === "Strong" ? "text-dawn-cyan" :
+  1356→    suitabilityTier === "Fair" ? "text-dawn-warning" : "text-dawn-muted";
+  1357→
+  1358→  return (
+  1359→    <div className="grid gap-4 lg:grid-cols-5">
+  1360→      {/* LEFT: summary */}
+  1361→      <div className="lg:col-span-2">
+  1362→        <GlassCard padding="lg" glow="cyan" className="h-full">
+  1363→          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1364→            <Radar className="size-3.5 text-dawn-cyan" />
+  1365→            {t("discover.analyze.title")}
+  1366→          </div>
+  1367→          <p className="mt-2 text-sm text-dawn-muted">{t("discover.analyze.desc")}</p>
+  1368→
+  1369→          {/* Legend */}
+  1370→          <div className="mt-5 flex flex-wrap gap-2">
+  1371→            {SURFACE_LEGEND.map((l) => (
+  1372→              <div key={l.type} className="flex items-center gap-1.5 text-[10px] text-dawn-muted">
+  1373→                <span className="size-2.5 rounded-sm" style={{ background: l.color }} />
+  1374→                {l.label}
+  1375→              </div>
+  1376→            ))}
+  1377→          </div>
+  1378→
+  1379→          <Separator className="my-5 bg-dawn-border/60" />
+  1380→
+  1381→          {/* Big number */}
+  1382→          <div>
+  1383→            <div className="text-[10px] font-medium uppercase tracking-wider text-dawn-muted">
+  1384→              {t("discover.analyze.totalUsable")} ({t("discover.analyze.selected")}: {selected.length})
+  1385→            </div>
+  1386→            <div className="mt-1 font-mono text-3xl text-dawn-ivory">
+  1387→              {formatArea(totalUsable)}
+  1388→            </div>
+  1389→          </div>
+  1390→
+  1391→          <div className="mt-5 flex items-end justify-between gap-4">
+  1392→            <div>
+  1393→              <div className="text-[10px] font-medium uppercase tracking-wider text-dawn-muted">
+  1394→                {t("discover.analyze.suitability")}
+  1395→              </div>
+  1396→              <div className={cn("mt-1 text-2xl font-semibold", tierColor)}>{suitabilityTier}</div>
+  1397→            </div>
+  1398→            {/* Circular percentage */}
+  1399→            <CircularPercentage value={avgSuitability} />
+  1400→          </div>
+  1401→
+  1402→          <Separator className="my-5 bg-dawn-border/60" />
+  1403→
+  1404→          <div className="grid grid-cols-2 gap-3 text-xs">
+  1405→            <div>
+  1406→              <div className="text-dawn-muted">Est. production</div>
+  1407→              <div className="font-mono text-dawn-ivory">{formatNumber(totalKwh)} kWh/yr</div>
+  1408→            </div>
+  1409→            <div>
+  1410→              <div className="text-dawn-muted">Avg. suitability</div>
+  1411→              <div className="font-mono text-dawn-ivory">{avgSuitability}/100</div>
+  1412→            </div>
+  1413→          </div>
+  1414→        </GlassCard>
+  1415→      </div>
+  1416→
+  1417→      {/* RIGHT: surface candidate grid */}
+  1418→      <div className="lg:col-span-3">
+  1419→        <div className="grid gap-3 sm:grid-cols-2">
+  1420→          {surfaces.map((s) => {
+  1421→            const selected = selectedSurfaceIds.has(s.id);
+  1422→            const colors = suitabilityColor(s.suitability);
+  1423→            return (
+  1424→              <GlassCard
+  1425→                key={s.id}
+  1426→                padding="md"
+  1427→                variant="panel-2"
+  1428→                glow={selected ? "gold" : "none"}
+  1429→                className={cn(
+  1430→                  "transition-all",
+  1431→                  selected ? "ring-1 ring-dawn-gold/40" : "opacity-90"
+  1432→                )}
+  1433→              >
+  1434→                <div className="flex items-start gap-3">
+  1435→                  {/* SVG thumbnail */}
+  1436→                  <SurfaceThumb type={s.type} area={s.areaSqft} />
+  1437→                  <div className="flex-1 min-w-0">
+  1438→                    <div className="flex items-start justify-between gap-2">
+  1439→                      <div className="min-w-0">
+  1440→                        <div className="truncate text-sm font-medium text-dawn-ivory">{s.label}</div>
+  1441→                        <div className="text-[10px] text-dawn-muted">{surfaceTypeLabel(s.type)}</div>
+  1442→                      </div>
+  1443→                      <Badge className={cn("shrink-0 border", colors.badge)}>
+  1444→                        {s.suitability}
+  1445→                      </Badge>
+  1446→                    </div>
+  1447→                    <div className="mt-2 grid grid-cols-2 gap-1 text-[11px]">
+  1448→                      <div>
+  1449→                        <div className="text-dawn-muted">Area</div>
+  1450→                        <div className="font-mono text-dawn-ivory">{formatArea(s.areaSqft)}</div>
+  1451→                      </div>
+  1452→                      <div>
+  1453→                        <div className="text-dawn-muted">Production</div>
+  1454→                        <div className="font-mono text-dawn-ivory">{formatNumber(s.estimatedKwh)} kWh</div>
+  1455→                      </div>
+  1456→                    </div>
+  1457→                    <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-dawn-ivory">
+  1458→                      <Checkbox
+  1459→                        checked={selected}
+  1460→                        onCheckedChange={() => onToggleSurface(s.id)}
+  1461→                        className="border-dawn-border data-[state=checked]:bg-dawn-gold data-[state=checked]:text-dawn-void"
+  1462→                      />
+  1463→                      {selected ? "Included in scenarios" : "Include in scenarios"}
+  1464→                    </label>
+  1465→                  </div>
+  1466→                </div>
+  1467→              </GlassCard>
+  1468→            );
+  1469→          })}
+  1470→        </div>
+  1471→
+  1472→        <div className="mt-4 flex justify-end">
+  1473→          <DawnButton variant="gold" size="lg" onClick={onContinue} disabled={selected.length === 0}>
+  1474→            Build Scenarios
+  1475→            <ArrowRight className="size-4" />
+  1476→          </DawnButton>
+  1477→        </div>
+  1478→      </div>
+  1479→    </div>
+  1480→  );
+  1481→}
+  1482→
+  1483→function SurfaceThumb({ type, area }: { type: SurfaceCandidate["type"]; area: number }) {
+  1484→  const color = surfaceTypeColor(type);
+  1485→  // Scale thumbnail area roughly to the surface area.
+  1486→  const pct = Math.min(1, Math.max(0.18, Math.sqrt(area) / 220));
+  1487→  return (
+  1488→    <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-dawn-border bg-dawn-void/70">
+  1489→      <div className="absolute inset-0 dawn-grid-bg opacity-40" />
+  1490→      <svg viewBox="0 0 40 40" className="relative size-12" aria-hidden>
+  1491→        {type === "roof" && (
+  1492→          <rect x={20 - 14 * pct} y={20 - 10 * pct} width={28 * pct} height={20 * pct} fill={color} opacity={0.85} rx="1" />
+  1493→        )}
+  1494→        {type === "secondary_roof" && (
+  1495→          <g>
+  1496→            <rect x={20 - 10 * pct} y={20 - 7 * pct} width={20 * pct} height={14 * pct} fill={color} opacity={0.7} rx="1" />
+  1497→            <rect x={22} y={22} width={8} height={6} fill={color} opacity={0.4} rx="1" />
+  1498→          </g>
+  1499→        )}
+  1500→        {type === "parking" && (
+  1501→          <g>
+  1502→            <rect x={20 - 12 * pct} y={18} width={24 * pct} height={3} fill={color} opacity={0.9} />
+  1503→            <rect x={20 - 10 * pct} y={21} width={3} height={8} fill={color} opacity={0.5} />
+  1504→            <rect x={20 + 7 * pct} y={21} width={3} height={8} fill={color} opacity={0.5} />
+  1505→          </g>
+  1506→        )}
+  1507→        {type === "glass_facade" && (
+  1508→          <g>
+  1509→            <rect x={20 - 6 * pct} y={20 - 12 * pct} width={12 * pct} height={24 * pct} fill={color} opacity={0.6} rx="0.5" />
+  1510→            <line x1="20" y1={20 - 12 * pct} x2="20" y2={20 + 12 * pct} stroke={color} strokeWidth="0.4" />
+  1511→            <line x1={20 - 6 * pct} y1="20" x2={20 + 6 * pct} y2="20" stroke={color} strokeWidth="0.4" />
+  1512→          </g>
+  1513→        )}
+  1514→        {type === "land" && (
+  1515→          <g>
+  1516→            <rect x={20 - 14 * pct} y={24} width={28 * pct} height={6} fill={color} opacity={0.4} rx="1" />
+  1517→            <circle cx={20 - 8 * pct} cy={20} r="2" fill={color} opacity={0.8} />
+  1518→            <circle cx={20 + 4 * pct} cy={18} r="2.4" fill={color} opacity={0.9} />
+  1519→            <circle cx={20 + 10 * pct} cy={22} r="1.6" fill={color} opacity={0.7} />
+  1520→          </g>
+  1521→        )}
+  1522→      </svg>
+  1523→    </div>
+  1524→  );
+  1525→}
+  1526→
+  1527→function CircularPercentage({ value }: { value: number }) {
+  1528→  const pct = Math.max(0, Math.min(100, value));
+  1529→  const r = 30;
+  1530→  const c = 2 * Math.PI * r;
+  1531→  const dash = (pct / 100) * c;
+  1532→  const color = pct >= 85 ? "#f5b642" : pct >= 70 ? "#16c8f3" : pct >= 50 ? "#ffcc68" : "#9fb2c2";
+  1533→  return (
+  1534→    <div className="relative size-20">
+  1535→      <svg width="80" height="80" viewBox="0 0 80 80" className="-rotate-90">
+  1536→        <circle cx="40" cy="40" r={r} fill="rgba(7,24,39,0.6)" stroke="rgba(255,255,255,0.10)" strokeWidth="6" />
+  1537→        <circle
+  1538→          cx="40"
+  1539→          cy="40"
+  1540→          r={r}
+  1541→          fill="none"
+  1542→          stroke={color}
+  1543→          strokeWidth="6"
+  1544→          strokeLinecap="round"
+  1545→          strokeDasharray={`${dash} ${c}`}
+  1546→          style={{ filter: `drop-shadow(0 0 4px ${color}66)` }}
+  1547→        />
+  1548→      </svg>
+  1549→      <div className="absolute inset-0 flex flex-col items-center justify-center">
+  1550→        <span className="font-mono text-sm font-semibold text-dawn-ivory">{Math.round(pct)}%</span>
+  1551→        <span className="text-[8px] uppercase tracking-wider text-dawn-muted">fit</span>
+  1552→      </div>
+  1553→    </div>
+  1554→  );
+  1555→}
+  1556→
+  1557→// ===========================================================================
+  1558→// Step 4 — BUILD SCENARIOS
+  1559→// ===========================================================================
+  1560→
+  1561→interface BuildStepProps {
+  1562→  cards: Array<{
+  1563→    key: string;
+  1564→    titleKey: string;
+  1565→    icon: React.ComponentType<{ className?: string }>;
+  1566→    kwdc: number;
+  1567→    annualKwh: number;
+  1568→    annualValue: number;
+  1569→    paybackYears: number;
+  1570→    surfaces: SurfaceCandidate[];
+  1571→    blurb: string;
+  1572→  }>;
+  1573→  selectedKey: string;
+  1574→  onSelect: (k: string) => void;
+  1575→  recommendedKey: string;
+  1576→  expandedKey: string | null;
+  1577→  onToggleExpand: (k: string) => void;
+  1578→  onContinue: () => void;
+  1579→  t: (k: string) => string;
+  1580→  formatCurrency: (n: number) => string;
+  1581→  formatNumber: (n: number) => string;
+  1582→}
+  1583→
+  1584→function BuildStep({
+  1585→  cards,
+  1586→  selectedKey,
+  1587→  onSelect,
+  1588→  recommendedKey,
+  1589→  expandedKey,
+  1590→  onToggleExpand,
+  1591→  onContinue,
+  1592→  t,
+  1593→  formatCurrency,
+  1594→  formatNumber,
+  1595→}: BuildStepProps) {
+  1596→  return (
+  1597→    <div>
+  1598→      <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1599→        <Layers className="size-3.5 text-dawn-gold" />
+  1600→        {t("discover.build.title")}
+  1601→      </div>
+  1602→
+  1603→      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  1604→        {cards.map((card) => {
+  1605→          const isSelected = card.key === selectedKey;
+  1606→          const isRecommended = card.key === recommendedKey;
+  1607→          const isExpanded = expandedKey === card.key;
+  1608→          const Icon = card.icon;
+  1609→          return (
+  1610→            <GlassCard
+  1611→              key={card.key}
+  1612→              padding="md"
+  1613→              variant="panel"
+  1614→              glow={isSelected ? "gold" : "none"}
+  1615→              className={cn(
+  1616→                "relative cursor-pointer transition-all",
+  1617→                isSelected ? "ring-1 ring-dawn-gold/60" : "hover:border-dawn-cyan/40"
+  1618→              )}
+  1619→              onClick={() => onSelect(card.key)}
+  1620→            >
+  1621→              {isRecommended && (
+  1622→                <div className="absolute -top-2 left-4">
+  1623→                  <Badge className="border-dawn-gold/60 bg-dawn-gold/20 text-dawn-gold">
+  1624→                    <Sparkles className="mr-1 size-3" />
+  1625→                    {t("discover.build.recommended")}
+  1626→                  </Badge>
+  1627→                </div>
+  1628→              )}
+  1629→              <div className="flex items-start justify-between gap-2">
+  1630→                <div className="flex items-center gap-2">
+  1631→                  <span className="flex size-8 items-center justify-center rounded-md bg-dawn-gold/15 text-dawn-gold">
+  1632→                    <Icon className="size-4" />
+  1633→                  </span>
+  1634→                  <div>
+  1635→                    <div className="text-sm font-semibold text-dawn-ivory">{t(card.titleKey)}</div>
+  1636→                    <div className="text-[10px] text-dawn-muted">{card.surfaces.length} surface{card.surfaces.length === 1 ? "" : "s"}</div>
+  1637→                  </div>
+  1638→                </div>
+  1639→                <div
+  1640→                  className={cn(
+  1641→                    "flex size-5 items-center justify-center rounded-full border",
+  1642→                    isSelected ? "border-dawn-gold bg-dawn-gold text-dawn-void" : "border-dawn-border"
+  1643→                  )}
+  1644→                >
+  1645→                  {isSelected && <Check className="size-3" />}
+  1646→                </div>
+  1647→              </div>
+  1648→
+  1649→              <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+  1650→                <div>
+  1651→                  <div className="text-dawn-muted">System size</div>
+  1652→                  <div className="font-mono text-dawn-ivory">{formatNumber(card.kwdc)} kW DC</div>
+  1653→                </div>
+  1654→                <div>
+  1655→                  <div className="text-dawn-muted">Annual kWh</div>
+  1656→                  <div className="font-mono text-dawn-ivory">{formatNumber(card.annualKwh)}</div>
+  1657→                </div>
+  1658→                <div>
+  1659→                  <div className="text-dawn-muted">Annual value</div>
+  1660→                  <div className="font-mono text-dawn-gold">{formatCurrency(card.annualValue)}</div>
+  1661→                </div>
+  1662→                <div>
+  1663→                  <div className="text-dawn-muted">Payback est.</div>
+  1664→                  <div className="font-mono text-dawn-ivory">{card.paybackYears} yrs</div>
+  1665→                </div>
+  1666→              </div>
+  1667→
+  1668→              <p className="mt-3 text-[11px] leading-snug text-dawn-muted">{card.blurb}</p>
+  1669→
+  1670→              <button
+  1671→                type="button"
+  1672→                onClick={(e) => {
+  1673→                  e.stopPropagation();
+  1674→                  onToggleExpand(card.key);
+  1675→                }}
+  1676→                className="mt-3 inline-flex items-center gap-1 text-[11px] text-dawn-cyan hover:underline"
+  1677→              >
+  1678→                {isExpanded ? "Hide details" : "View details"}
+  1679→                <ArrowUpRight className={cn("size-3 transition-transform", isExpanded && "rotate-90")} />
+  1680→              </button>
+  1681→
+  1682→              {isExpanded && (
+  1683→                <div className="mt-2 space-y-1 border-t border-dawn-border/40 pt-2">
+  1684→                  {card.surfaces.map((s) => (
+  1685→                    <div key={s.id} className="flex items-center justify-between text-[11px]">
+  1686→                      <span className="truncate text-dawn-ivory">{s.label}</span>
+  1687→                      <span className="ml-2 shrink-0 font-mono text-dawn-muted">{formatNumber(s.estimatedKwh)} kWh</span>
+  1688→                    </div>
+  1689→                  ))}
+  1690→                  {card.key === "resilience" && (
+  1691→                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-dawn-warning">
+  1692→                      <Battery className="size-3" />
+  1693→                      Includes battery storage add-on
+  1694→                    </div>
+  1695→                  )}
+  1696→                  {card.key === "lightweight" && (
+  1697→                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-dawn-gold">
+  1698→                      <Feather className="size-3" />
+  1699→                      Lightweight / flexible PV — for roofs with weight or structural concerns
+  1700→                    </div>
+  1701→                  )}
+  1702→                </div>
+  1703→              )}
+  1704→            </GlassCard>
+  1705→          );
+  1706→        })}
+  1707→      </div>
+  1708→
+  1709→      <div className="mt-6 flex justify-end">
+  1710→        <DawnButton variant="gold" size="lg" onClick={onContinue}>
+  1711→          Reveal My Opportunity Grade
+  1712→          <ArrowRight className="size-4" />
+  1713→        </DawnButton>
+  1714→      </div>
+  1715→    </div>
+  1716→  );
+  1717→}
+  1718→
+  1719→// ===========================================================================
+  1720→// Step 5 — REVIEW & SUBMIT
+  1721→// ===========================================================================
+  1722→
+  1723→interface ReviewStepProps {
+  1724→  previewScore: ScoringResult | null;
+  1725→  contact: ContactState;
+  1726→  onContactChange: (patch: Partial<ContactState>) => void;
+  1727→  submitState: SubmitState;
+  1728→  onSubmit: () => void;
+  1729→  t: (k: string) => string;
+  1730→  formatCurrency: (n: number) => string;
+  1731→}
+  1732→
+  1733→function ReviewStep({
+  1734→  previewScore,
+  1735→  contact,
+  1736→  onContactChange,
+  1737→  submitState,
+  1738→  onSubmit,
+  1739→  t,
+  1740→}: ReviewStepProps) {
+  1741→  const breakdown = previewScore?.breakdown;
+  1742→  const grade = (previewScore?.opportunityGrade ?? "Review Needed") as Grade;
+  1743→  const score = previewScore?.score ?? 0;
+  1744→
+  1745→  return (
+  1746→    <div className="grid gap-4 lg:grid-cols-5">
+  1747→      {/* LEFT: Opportunity Grade */}
+  1748→      <div className="lg:col-span-2">
+  1749→        <GlassCard padding="lg" glow="gold" className="h-full">
+  1750→          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1751→            <Sparkles className="size-3.5 text-dawn-gold" />
+  1752→            {t("discover.review.title")}
+  1753→          </div>
+  1754→
+  1755→          <div className="mt-4 flex flex-col items-center">
+  1756→            <GradeBadge grade={grade} score={score} size="lg" />
+  1757→            <div className="mt-3 text-center text-sm text-dawn-ivory">
+  1758→              Grade <span className="font-semibold text-dawn-gold">{grade}</span> · Score{" "}
+  1759→              <span className="font-mono">{score}/100</span>
+  1760→            </div>
+  1761→            <div className="mt-1 text-center text-xs text-dawn-muted">
+  1762→              Confidence{" "}
+  1763→              <span className="font-mono text-dawn-cyan">
+  1764→                {previewScore?.confidence ?? 0}%
+  1765→              </span>
+  1766→            </div>
+  1767→          </div>
+  1768→
+  1769→          {previewScore && (
+  1770→            <p className="mt-4 rounded-md border border-dawn-border/50 bg-dawn-void/40 p-3 text-[11px] leading-snug text-dawn-ivory/90">
+  1771→              {previewScore.assessmentSummary}
+  1772→            </p>
+  1773→          )}
+  1774→
+  1775→          <Separator className="my-4 bg-dawn-border/60" />
+  1776→
+  1777→          {/* Breakdown */}
+  1778→          {breakdown && (
+  1779→            <div className="space-y-3">
+  1780→              <div className="text-[10px] font-medium uppercase tracking-wider text-dawn-muted">
+  1781→                Score breakdown
+  1782→              </div>
+  1783→              <ConfidenceBar
+  1784→                value={(breakdown.surface / 25) * 100}
+  1785→                label="Surface"
+  1786→                color="gold"
+  1787→                showValue={false}
+  1788→              />
+  1789→              <ConfidenceBar
+  1790→                value={(breakdown.commercialValue / 25) * 100}
+  1791→                label="Commercial value"
+  1792→                color="gold"
+  1793→                showValue={false}
+  1794→              />
+  1795→              <ConfidenceBar
+  1796→                value={(breakdown.constructability / 20) * 100}
+  1797→                label="Constructability"
+  1798→                color="cyan"
+  1799→                showValue={false}
+  1800→              />
+  1801→              <ConfidenceBar
+  1802→                value={(breakdown.buyerFit / 20) * 100}
+  1803→                label="Buyer fit"
+  1804→                color="cyan"
+  1805→                showValue={false}
+  1806→              />
+  1807→              <ConfidenceBar
+  1808→                value={(breakdown.confidence / 10) * 100}
+  1809→                label="Confidence"
+  1810→                color="cyan"
+  1811→                showValue={false}
+  1812→              />
+  1813→            </div>
+  1814→          )}
+  1815→
+  1816→          <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
+  1817→            <div className="rounded-md border border-dawn-border/50 bg-dawn-void/30 p-2">
+  1818→              <div className="text-dawn-muted">Route category</div>
+  1819→              <div className="font-mono text-dawn-ivory">{previewScore?.routeCategory.replace(/_/g, " ") ?? "—"}</div>
+  1820→            </div>
+  1821→            <div className="rounded-md border border-dawn-border/50 bg-dawn-void/30 p-2">
+  1822→              <div className="text-dawn-muted">Auto-route eligible</div>
+  1823→              <div className={cn("font-mono", previewScore?.autoRouteEligible ? "text-dawn-success" : "text-dawn-warning")}>
+  1824→                {previewScore?.autoRouteEligible ? "Yes" : "Hold for review"}
+  1825→              </div>
+  1826→            </div>
+  1827→          </div>
+  1828→        </GlassCard>
+  1829→      </div>
+  1830→
+  1831→      {/* RIGHT: Contact form */}
+  1832→      <div className="lg:col-span-3">
+  1833→        <GlassCard padding="lg" variant="panel-2">
+  1834→          <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-dawn-muted">
+  1835→            <RouteIcon className="size-3.5 text-dawn-cyan" />
+  1836→            Contact &amp; Consent
+  1837→          </div>
+  1838→
+  1839→          <div className="grid gap-3 sm:grid-cols-2">
+  1840→            <Field label="Full name">
+  1841→              <Input
+  1842→                value={contact.name}
+  1843→                onChange={(e) => onContactChange({ name: e.target.value })}
+  1844→                placeholder="Jane Developer"
+  1845→                className="h-10 border-dawn-border bg-dawn-void/60 text-sm text-dawn-ivory focus-visible:border-dawn-gold/50 focus-visible:ring-dawn-gold/30"
+  1846→              />
+  1847→            </Field>
+  1848→            <Field label="Email" required>
+  1849→              <Input
+  1850→                type="email"
+  1851→                value={contact.email}
+  1852→                onChange={(e) => onContactChange({ email: e.target.value })}
+  1853→                placeholder="jane@property.com"
+  1854→                className="h-10 border-dawn-border bg-dawn-void/60 text-sm text-dawn-ivory focus-visible:border-dawn-gold/50 focus-visible:ring-dawn-gold/30"
+  1855→              />
+  1856→            </Field>
+  1857→            <Field label="Phone">
+  1858→              <Input
+  1859→                value={contact.phone}
+  1860→                onChange={(e) => onContactChange({ phone: e.target.value })}
+  1861→                placeholder="+1 512-555-0199"
+  1862→                className="h-10 border-dawn-border bg-dawn-void/60 text-sm text-dawn-ivory focus-visible:border-dawn-gold/50 focus-visible:ring-dawn-gold/30"
+  1863→              />
+  1864→            </Field>
+  1865→            <Field label="Role / authority">
+  1866→              <Select
+  1867→                value={contact.role}
+  1868→                onValueChange={(v) => onContactChange({ role: v })}
+  1869→              >
+  1870→                <SelectTrigger className="h-10 w-full border-dawn-border bg-dawn-void/60 text-sm text-dawn-ivory focus-visible:border-dawn-gold/50 focus-visible:ring-dawn-gold/30">
+  1871→                  <SelectValue placeholder="Select role" />
+  1872→                </SelectTrigger>
+  1873→                <SelectContent className="border-dawn-border bg-dawn-night text-dawn-ivory">
+  1874→                  {CONTACT_ROLES.map((r) => (
+  1875→                    <SelectItem key={r} value={r} className="text-sm">
+  1876→                      {r}
+  1877→                    </SelectItem>
+  1878→                  ))}
+  1879→                </SelectContent>
+  1880→              </Select>
+  1881→            </Field>
+  1882→          </div>
+  1883→
+  1884→          <div className="mt-3">
+  1885→            <Field label="Best next step (optional)">
+  1886→              <Textarea
+  1887→                value={contact.notes}
+  1888→                onChange={(e) => onContactChange({ notes: e.target.value })}
+  1889→                placeholder="Anything specific you want reviewed — urgency, constraints, prior quotes, etc."
+  1890→                rows={3}
+  1891→                className="border-dawn-border bg-dawn-void/60 text-sm text-dawn-ivory focus-visible:border-dawn-gold/50 focus-visible:ring-dawn-gold/30"
+  1892→              />
+  1893→            </Field>
+  1894→          </div>
+  1895→
+  1896→          <Separator className="my-4 bg-dawn-border/60" />
+  1897→
+  1898→          {/* Consents */}
+  1899→          <div className="space-y-2.5">
+  1900→            <ConsentRow
+  1901→              checked={contact.consentToContact}
+  1902→              onCheckedChange={(v) => onContactChange({ consentToContact: v })}
+  1903→              label="I consent to be contacted about my solar path review."
+  1904→              hint="We respect your privacy. Your information is never shared or sold."
+  1905→            />
+  1906→            <ConsentRow
+  1907→              checked={contact.consentToRoute}
+  1908→              onCheckedChange={(v) => onContactChange({ consentToRoute: v })}
+  1909→              label="I consent to share my property details with matched regional partners for routing."
+  1910→              hint="Required for auto-routing to the best-fit installer."
+  1911→            />
+  1912→          </div>
+  1913→
+  1914→          <div className="mt-5 flex items-center justify-between gap-3">
+  1915→            <div className="flex items-center gap-1.5 text-[11px] text-dawn-muted">
+  1916→              <Lock className="size-3" />
+  1917→              Encrypted in transit. Stored on a private, audit-logged system.
+  1918→            </div>
+  1919→            <DawnButton
+  1920→              variant="gold"
+  1921→              size="lg"
+  1922→              onClick={onSubmit}
+  1923→              disabled={submitState === "submitting"}
+  1924→            >
+  1925→              {submitState === "submitting" ? (
+  1926→                <Loader2 className="size-4 animate-spin" />
+  1927→              ) : (
+  1928→                <Sparkles className="size-4" />
+  1929→              )}
+  1930→              {t("discover.review.cta")}
+  1931→            </DawnButton>
+  1932→          </div>
+  1933→        </GlassCard>
+  1934→      </div>
+  1935→    </div>
+  1936→  );
+  1937→}
+  1938→
+  1939→function Field({
+  1940→  label,
+  1941→  required,
+  1942→  children,
+  1943→}: {
+  1944→  label: string;
+  1945→  required?: boolean;
+  1946→  children: React.ReactNode;
+  1947→}) {
+  1948→  return (
+  1949→    <Label className="block">
+  1950→      <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-dawn-muted">
+  1951→        {label} {required && <span className="text-dawn-danger">*</span>}
+  1952→      </span>
+  1953→      {children}
+  1954→    </Label>
+  1955→  );
+  1956→}
+  1957→
+  1958→function ConsentRow({
+  1959→  checked,
+  1960→  onCheckedChange,
+  1961→  label,
+  1962→  hint,
+  1963→}: {
+  1964→  checked: boolean;
+  1965→  onCheckedChange: (v: boolean) => void;
+  1966→  label: string;
+  1967→  hint: string;
+  1968→}) {
+  1969→  return (
+  1970→    <TooltipProvider delayDuration={200}>
+  1971→      <label
+  1972→        className={cn(
+  1973→          "flex cursor-pointer items-start gap-2.5 rounded-md border p-3 transition-all",
+  1974→          checked ? "border-dawn-success/40 bg-dawn-success/8" : "border-dawn-border bg-dawn-night/30"
+  1975→        )}
+  1976→      >
+  1977→        <Checkbox
+  1978→          checked={checked}
+  1979→          onCheckedChange={(v) => onCheckedChange(Boolean(v))}
+  1980→          className="mt-0.5 border-dawn-border data-[state=checked]:bg-dawn-success data-[state=checked]:text-dawn-void"
+  1981→        />
+  1982→        <span className="text-xs text-dawn-ivory">
+  1983→          <span className="block font-medium">{label}</span>
+  1984→          <Tooltip>
+  1985→            <TooltipTrigger asChild>
+  1986→              <span className="mt-0.5 block cursor-help text-dawn-muted underline decoration-dotted">
+  1987→                {hint}
+  1988→              </span>
+  1989→            </TooltipTrigger>
+  1990→            <TooltipContent className="max-w-[260px] border-dawn-border bg-dawn-night text-xs text-dawn-ivory">
+  1991→              {hint}
+  1992→            </TooltipContent>
+  1993→          </Tooltip>
+  1994→        </span>
+  1995→      </label>
+  1996→    </TooltipProvider>
+  1997→  );
+  1998→}
+  1999→
+  2000→// ===========================================================================
+
+[showing lines 1-2000 of 2085; use offset=2001 with limit to continue reading]

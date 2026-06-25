@@ -1,0 +1,147 @@
+// DAWNPATH.SOLAR — Prisma schema
+// Honors the LAMP-Lite economical spirit via SQLite.
+// Mirrors the spec's lead data model + partners/admins/audit/delivery_targets.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Lead {
+  id                     String   @id @default(cuid())
+  publicId               String   @unique
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  // status: review_hold | auto_routed | routed | qualified | disqualified | in_progress | proposal_submitted | won
+  status                 String   @default("review_hold")
+  // scenario: warehouse | commercial | residential | multi_unit
+  scenario               String
+  source                 String   @default("website")
+  assignedPartnerId      String?
+  autoRouteEligible      Boolean  @default(false)
+  autoRouteReason        String?
+
+  score                  Int      @default(0)
+  confidence             Int      @default(0)
+  // opportunity_grade: A+ | A | A- | B+ | B | B- | C | Review Needed
+  opportunityGrade       String   @default("Review Needed")
+  routeCategory          String?
+  recommendedPartnerType String?
+  assessmentSummary      String?
+  scoreBreakdownJson     String?
+
+  // Contact
+  contactName            String?
+  contactEmail           String?
+  contactPhone           String?
+  contactRole            String?
+  consentToContact       Boolean  @default(false)
+  consentToRoute         Boolean  @default(false)
+
+  // Property identity — broadest-possible address finding
+  propertyName           String?
+  address                String?
+  city                   String?
+  state                  String?
+  postalCode             String?
+  country                String   @default("US")
+  lat                    Float?
+  lng                    Float?
+  // inputType: address | business | website | phone | parcel | coords | pluscode | what3words | zip | free_text
+  inputType              String?
+  rawQuery               String?
+
+  // Property attributes
+  propertyType           String?
+  website                String?
+  businessPhone          String?
+  roofType               String?
+  yearBuilt              Int?
+  buildingSqft           Int?
+  lotSqft                Int?
+  estimatedRoofAreaSqft  Int?
+  estimatedUsableAreaSqft Int?
+  estimatedSolarKwdc     Float?
+  estimatedAnnualKwh     Int?
+  estimatedAnnualValue   Int?
+  estimatedCarbonOffsetTons Float?
+  priorSolarAttempt      Boolean  @default(false)
+
+  // Blockers
+  blockerRoofWeight      Boolean  @default(false)
+  blockerStructural      Boolean  @default(false)
+  blockerRacking         Boolean  @default(false)
+  blockerCrane           Boolean  @default(false)
+  blockerMembrane        Boolean  @default(false)
+  blockerShade           Boolean  @default(false)
+
+  notes                  String?
+  packetJson             String?
+
+  assignedPartner        Partner? @relation(fields: [assignedPartnerId], references: [id])
+  auditLogs              AuditLog[]
+
+  @@index([status])
+  @@index([scenario])
+  @@index([assignedPartnerId])
+  @@index([createdAt])
+}
+
+model Partner {
+  id                    String   @id @default(cuid())
+  name                  String
+  partnerType           String   // commercial_ci | residential_installer | multi_unit_partner | carport_ev_storage | specialty_lightweight
+  territory             String
+  email                 String
+  loginEmail            String   @unique
+  passwordHash          String
+  active                Boolean  @default(true)
+  autoRouteEnabled      Boolean  @default(false)
+  autoRouteIfAbove      Int      @default(85)
+  acceptedScenariosJson String?
+  createdAt             DateTime @default(now())
+
+  leads                 Lead[]
+  deliveryTargets       DeliveryTarget[]
+
+  @@index([partnerType])
+}
+
+model Admin {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  createdAt     DateTime @default(now())
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  createdAt    DateTime @default(now())
+  actorType    String   // admin | partner | system
+  actorId      String?
+  action       String
+  leadId       String?
+  detailsJson  String?
+
+  lead         Lead?    @relation(fields: [leadId], references: [id])
+
+  @@index([leadId])
+  @@index([createdAt])
+}
+
+model DeliveryTarget {
+  id            String   @id @default(cuid())
+  partnerId     String
+  deliveryType  String   // email_pdf | dashboard | google_sheet | microsoft365 | airtable | webhook
+  configJson    String?
+  active        Boolean  @default(true)
+
+  partner       Partner  @relation(fields: [partnerId], references: [id])
+
+  @@index([partnerId])
+}

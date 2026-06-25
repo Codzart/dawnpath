@@ -1,0 +1,628 @@
+     1→// DAWNPATH.SOLAR — i18n message catalogs for the 5 supported locales.
+     2→// Auto-applied based on detected locale. Keys are namespaced by feature area.
+     3→
+     4→import type { Locale } from "./i18n";
+     5→
+     6→export type MessageDict = Record<string, string>;
+     7→
+     8→export const MESSAGES: Record<Locale, MessageDict> = {
+     9→  "en-US": {
+    10→    // Brand
+    11→    "brand.name": "DAWNPATH.SOLAR",
+    12→    "brand.tagline": "Pre-dawn intelligence. First-light clarity.",
+    13→
+    14→    // Nav
+    15→    "nav.solutions": "Solutions",
+    16→    "nav.how": "How the Path Is Found",
+    17→    "nav.partners": "Partners",
+    18→    "nav.insights": "Insights",
+    19→    "nav.about": "About",
+    20→    "nav.partnerLogin": "Partner Login",
+    21→    "nav.adminLogin": "Admin",
+    22→    "nav.language": "Language",
+    23→
+    24→    // Hero
+    25→    "hero.headline": "Your Property May Have a New Path to Solar",
+    26→    "hero.subtext": "DawnPath uses public-data-assisted site intelligence to identify solar opportunities across roofs, glass, parking, land, and properties traditional solar could not serve.",
+    27→    "hero.cta.primary": "Find My Solar Path",
+    28→    "hero.cta.secondary": "See Qualification Paths",
+    29→    "hero.trust": "Secure. Confidential. No obligation. Trusted by developers and partners nationwide.",
+    30→
+    31→    // Authority strip
+    32→    "authority.review": "48-Hour Opportunity Review",
+    33→    "authority.scenarios": "4 Property Scenarios",
+    34→    "authority.scan": "$0 Upfront Scan",
+    35→    "authority.routing": "Regional Partner Routing",
+    36→
+    37→    // Scenarios
+    38→    "scenario.warehouse": "Warehouse / Logistics / Large Roof",
+    39→    "scenario.warehouse.desc": "Big low-slope roofs, distribution centers, cold storage — high-kW opportunities often missed by residential installers.",
+    40→    "scenario.commercial": "Commercial Building",
+    41→    "scenario.commercial.desc": "Office, retail, institutional, mixed-use. Glass, canopies, and underused roof area reborn as solar value.",
+    42→    "scenario.residential": "Single-Family Residential",
+    43→    "scenario.residential.desc": "Homes that previous bids rejected — shade, weight, or complex roofs may still have a path.",
+    44→    "scenario.multi_unit": "Multi-Unit Residential",
+    45→    "scenario.multi_unit.desc": "Apartments, condos, townhomes. Shared-roof and common-area solar with resident-level value.",
+    46→
+    47→    // Intelligence strip
+    48→    "intel.layers": "250+ Data Layers",
+    49→    "intel.coverage": "98% Coverage",
+    50→    "intel.scoring": "AI-Assisted Scoring",
+    51→    "intel.network": "National Partner Network",
+    52→
+    53→    // Process flow
+    54→    "process.title": "How the Path Is Found",
+    55→    "process.locate": "Locate",
+    56→    "process.locate.desc": "Find the property by address, business name, website, phone, parcel, or coordinates.",
+    57→    "process.analyze": "Analyze",
+    58→    "process.analyze.desc": "Detect candidate surfaces — roof, secondary roof, parking, glass, land — with confidence labels.",
+    59→    "process.score": "Score",
+    60→    "process.score.desc": "Compute a 0–100 opportunity score with confidence, grade, and route category.",
+    61→    "process.route": "Route",
+    62→    "process.route.desc": "Match to the best-fit regional partner or hold for expert review.",
+    63→
+    64→    // Conversion
+    65→    "convert.eyebrow": "New Paths. Real Possibilities.",
+    66→    "convert.title": "See the Opportunity. Plan with Confidence.",
+    67→    "convert.cta": "Request My 48-Hour Path Review",
+    68→    "convert.privacy": "We respect your privacy. Your information is never shared or sold.",
+    69→
+    70→    // Discovery flow
+    71→    "discover.title": "Discover Your Solar Path",
+    72→    "discover.step.locate": "Locate",
+    73→    "discover.step.discover": "Discover Details",
+    74→    "discover.step.analyze": "Analyze Surfaces",
+    75→    "discover.step.build": "Build Scenarios",
+    76→    "discover.step.review": "Review & Submit",
+    77→
+    78→    "discover.locate.inputPlaceholder": "Enter street address, business name, website, phone, parcel/APN, coordinates, plus code, or ZIP…",
+    79→    "discover.locate.cta": "Find My Property",
+    80→    "discover.locate.detecting": "Detecting input type…",
+    81→    "discover.locate.detected": "Detected",
+    82→    "discover.locate.tryExamples": "Try: 1234 Innovation Way, Austin TX | Acme Logistics | acme.com | +1 512-555-0199 | 95014 | 8H49QJ4J+5X",
+    83→
+    84→    "discover.discover.title": "Discovered Details",
+    85→    "discover.discover.autofillNote": "Auto-filled using public data. Please review and edit any details that are incorrect.",
+    86→    "discover.discover.confidence": "Confidence",
+    87→
+    88→    "discover.analyze.title": "Surface Candidates",
+    89→    "discover.analyze.desc": "All identified roof, carport, glass, and land surfaces with solar suitability.",
+    90→    "discover.analyze.totalUsable": "Total Usable Area",
+    91→    "discover.analyze.suitability": "Solar Suitability",
+    92→    "discover.analyze.selected": "Selected",
+    93→
+    94→    "discover.build.title": "Preliminary Scenarios",
+    95→    "discover.build.maxProduction": "Max Production",
+    96→    "discover.build.bestRoi": "Best ROI",
+    97→    "discover.build.lowCapex": "Low CapEx",
+    98→    "discover.build.resilience": "Resilience / Storage",
+    99→    "discover.build.lightweight": "Lightweight / Flexible",
+   100→    "discover.build.recommended": "RECOMMENDED",
+   101→
+   102→    "discover.review.title": "Preliminary Opportunity Grade",
+   103→    "discover.review.cta": "Request My 48-Hour Path Review",
+   104→
+   105→    // Grades
+   106→    "grade.high": "High",
+   107→    "grade.strong": "Strong",
+   108→    "grade.fair": "Fair",
+   109→    "grade.low": "Low",
+   110→    "grade.reviewNeeded": "Review Needed",
+   111→
+   112→    // Admin
+   113→    "admin.title": "Route Control Center",
+   114→    "admin.tagline": "Intelligent routing. Stronger connections. More solar.",
+   115→    "admin.totalLeads": "Total Leads",
+   116→    "admin.reviewHold": "Review Hold",
+   117→    "admin.autoRouted": "Auto-Routed",
+   118→    "admin.activePartners": "Active Partners",
+   119→    "admin.exportCsv": "Export CSV",
+   120→    "admin.recentLeads": "Recent Leads",
+   121→
+   122→    // Partner
+   123→    "partner.greeting": "Your partner opportunity desk is ready.",
+   124→    "partner.newLeads": "New Leads",
+   125→    "partner.inProgress": "In Progress",
+   126→    "partner.proposals": "Proposals Submitted",
+   127→    "partner.won": "Won",
+   128→    "partner.valueWon": "Value Won",
+   129→    "partner.myLeads": "My Leads",
+   130→
+   131→    // Packet
+   132→    "packet.owner.title": "Preliminary Solar Path Review",
+   133→    "packet.partner.title": "Partner Opportunity Packet",
+   134→    "packet.print": "Print / Save as PDF",
+   135→
+   136→    // Disclaimer
+   137→    "disclaimer.short": "Preliminary AI-assisted findings are public-data assisted, confidence-scored, and prepared for expert review. They are not engineering, construction, financial, tax, or interconnection determinations.",
+   138→
+   139→    // Sensitive content
+   140→    "i18n.detected": "Auto-detected",
+   141→    "i18n.sensitiveDetected": "Regionally sensitive content detected",
+   142→  },
+   143→
+   144→  "en-GB": {
+   145→    "brand.name": "DAWNPATH.SOLAR",
+   146→    "brand.tagline": "Pre-dawn intelligence. First-light clarity.",
+   147→
+   148→    "nav.solutions": "Solutions",
+   149→    "nav.how": "How the Path Is Found",
+   150→    "nav.partners": "Partners",
+   151→    "nav.insights": "Insights",
+   152→    "nav.about": "About",
+   153→    "nav.partnerLogin": "Partner Login",
+   154→    "nav.adminLogin": "Admin",
+   155→    "nav.language": "Language",
+   156→
+   157→    "hero.headline": "Your Property May Have a New Path to Solar",
+   158→    "hero.subtext": "DawnPath uses public-data-assisted site intelligence to identify solar opportunities across roofs, glass, parking, land, and properties traditional solar could not serve.",
+   159→    "hero.cta.primary": "Find My Solar Path",
+   160→    "hero.cta.secondary": "See Qualification Paths",
+   161→    "hero.trust": "Secure. Confidential. No obligation. Trusted by developers and partners nationwide.",
+   162→
+   163→    "authority.review": "48-Hour Opportunity Review",
+   164→    "authority.scenarios": "4 Property Scenarios",
+   165→    "authority.scan": "£0 Upfront Scan",
+   166→    "authority.routing": "Regional Partner Routing",
+   167→
+   168→    "scenario.warehouse": "Warehouse / Logistics / Large Roof",
+   169→    "scenario.warehouse.desc": "Big low-slope roofs, distribution centres, cold storage — high-kW opportunities often missed by residential installers.",
+   170→    "scenario.commercial": "Commercial Building",
+   171→    "scenario.commercial.desc": "Office, retail, institutional, mixed-use. Glass, canopies, and underused roof area reborn as solar value.",
+   172→    "scenario.residential": "Single-Family Residential",
+   173→    "scenario.residential.desc": "Homes that previous bids rejected — shade, weight, or complex roofs may still have a path.",
+   174→    "scenario.multi_unit": "Multi-Unit Residential",
+   175→    "scenario.multi_unit.desc": "Flats, apartments, terraced homes. Shared-roof and common-area solar with resident-level value.",
+   176→
+   177→    "intel.layers": "250+ Data Layers",
+   178→    "intel.coverage": "98% Coverage",
+   179→    "intel.scoring": "AI-Assisted Scoring",
+   180→    "intel.network": "National Partner Network",
+   181→
+   182→    "process.title": "How the Path Is Found",
+   183→    "process.locate": "Locate",
+   184→    "process.locate.desc": "Find the property by address, business name, website, phone, parcel, or coordinates.",
+   185→    "process.analyze": "Analyse",
+   186→    "process.analyze.desc": "Detect candidate surfaces — roof, secondary roof, parking, glass, land — with confidence labels.",
+   187→    "process.score": "Score",
+   188→    "process.score.desc": "Compute a 0–100 opportunity score with confidence, grade, and route category.",
+   189→    "process.route": "Route",
+   190→    "process.route.desc": "Match to the best-fit regional partner or hold for expert review.",
+   191→
+   192→    "convert.eyebrow": "New Paths. Real Possibilities.",
+   193→    "convert.title": "See the Opportunity. Plan with Confidence.",
+   194→    "convert.cta": "Request My 48-Hour Path Review",
+   195→    "convert.privacy": "We respect your privacy. Your information is never shared or sold.",
+   196→
+   197→    "discover.title": "Discover Your Solar Path",
+   198→    "discover.step.locate": "Locate",
+   199→    "discover.step.discover": "Discover Details",
+   200→    "discover.step.analyze": "Analyse Surfaces",
+   201→    "discover.step.build": "Build Scenarios",
+   202→    "discover.step.review": "Review & Submit",
+   203→
+   204→    "discover.locate.inputPlaceholder": "Enter street address, business name, website, phone, parcel, coordinates, plus code, or postcode…",
+   205→    "discover.locate.cta": "Find My Property",
+   206→    "discover.locate.detecting": "Detecting input type…",
+   207→    "discover.locate.detected": "Detected",
+   208→    "discover.locate.tryExamples": "Try: 10 Downing St, London | Acme Ltd | acme.co.uk | +44 20 7946 0958 | SW1A 2AA",
+   209→
+   210→    "discover.discover.title": "Discovered Details",
+   211→    "discover.discover.autofillNote": "Auto-filled using public data. Please review and edit any details that are incorrect.",
+   212→    "discover.discover.confidence": "Confidence",
+   213→
+   214→    "discover.analyze.title": "Surface Candidates",
+   215→    "discover.analyze.desc": "All identified roof, carport, glass, and land surfaces with solar suitability.",
+   216→    "discover.analyze.totalUsable": "Total Usable Area",
+   217→    "discover.analyze.suitability": "Solar Suitability",
+   218→    "discover.analyze.selected": "Selected",
+   219→
+   220→    "discover.build.title": "Preliminary Scenarios",
+   221→    "discover.build.maxProduction": "Max Production",
+   222→    "discover.build.bestRoi": "Best ROI",
+   223→    "discover.build.lowCapex": "Low CapEx",
+   224→    "discover.build.resilience": "Resilience / Storage",
+   225→    "discover.build.lightweight": "Lightweight / Flexible",
+   226→    "discover.build.recommended": "RECOMMENDED",
+   227→
+   228→    "discover.review.title": "Preliminary Opportunity Grade",
+   229→    "discover.review.cta": "Request My 48-Hour Path Review",
+   230→
+   231→    "grade.high": "High",
+   232→    "grade.strong": "Strong",
+   233→    "grade.fair": "Fair",
+   234→    "grade.low": "Low",
+   235→    "grade.reviewNeeded": "Review Needed",
+   236→
+   237→    "admin.title": "Route Control Centre",
+   238→    "admin.tagline": "Intelligent routing. Stronger connections. More solar.",
+   239→    "admin.totalLeads": "Total Leads",
+   240→    "admin.reviewHold": "Review Hold",
+   241→    "admin.autoRouted": "Auto-Routed",
+   242→    "admin.activePartners": "Active Partners",
+   243→    "admin.exportCsv": "Export CSV",
+   244→    "admin.recentLeads": "Recent Leads",
+   245→
+   246→    "partner.greeting": "Your partner opportunity desk is ready.",
+   247→    "partner.newLeads": "New Leads",
+   248→    "partner.inProgress": "In Progress",
+   249→    "partner.proposals": "Proposals Submitted",
+   250→    "partner.won": "Won",
+   251→    "partner.valueWon": "Value Won",
+   252→    "partner.myLeads": "My Leads",
+   253→
+   254→    "packet.owner.title": "Preliminary Solar Path Review",
+   255→    "packet.partner.title": "Partner Opportunity Packet",
+   256→    "packet.print": "Print / Save as PDF",
+   257→
+   258→    "disclaimer.short": "Preliminary AI-assisted findings are public-data assisted, confidence-scored, and prepared for expert review. They are not engineering, construction, financial, tax, or interconnection determinations.",
+   259→
+   260→    "i18n.detected": "Auto-detected",
+   261→    "i18n.sensitiveDetected": "Regionally sensitive content detected",
+   262→  },
+   263→
+   264→  "de-DE": {
+   265→    "brand.name": "DAWNPATH.SOLAR",
+   266→    "brand.tagline": "Intelligenz vor der Morgendämmerung. Klarheit beim ersten Licht.",
+   267→
+   268→    "nav.solutions": "Lösungen",
+   269→    "nav.how": "So wird der Pfad gefunden",
+   270→    "nav.partners": "Partner",
+   271→    "nav.insights": "Einblicke",
+   272→    "nav.about": "Über uns",
+   273→    "nav.partnerLogin": "Partner-Login",
+   274→    "nav.adminLogin": "Admin",
+   275→    "nav.language": "Sprache",
+   276→
+   277→    "hero.headline": "Ihre Immobilie könnte einen neuen Weg zu Solar haben",
+   278→    "hero.subtext": "DawnPath nutzt öffentliches Datenmaterial, um Solarpotenzial auf Dächern, Glas, Parkplätzen und Grundstücken zu erkennen — auch dort, wo klassisches Solar scheiterte.",
+   279→    "hero.cta.primary": "Meinen Solar-Pfad finden",
+   280→    "hero.cta.secondary": "Qualifizierungspfade ansehen",
+   281→    "hero.trust": "Sicher. Vertraulich. Ohne Verpflichtung. Vertraut von Entwicklern und Partnern im ganzen Land.",
+   282→
+   283→    "authority.review": "48-Stunden-Chancenprüfung",
+   284→    "authority.scenarios": "4 Immobilien-Szenarien",
+   285→    "authority.scan": "0 € Vorab-Scan",
+   286→    "authority.routing": "Regionales Partner-Routing",
+   287→
+   288→    "scenario.warehouse": "Lager / Logistik / Großdach",
+   289→    "scenario.warehouse.desc": "Große Flachdächer, Logistikzentren, Kühlhäuser — hohe kW-Potenziale, oft übersehen.",
+   290→    "scenario.commercial": "Gewerbebau",
+   291→    "scenario.commercial.desc": "Büro, Einzelhandel, öffentliche Bauten, Mixed-Use. Glas, Überdachungen und ungenutzte Dachflächen als Solarwert.",
+   292→    "scenario.residential": "Einfamilienhaus",
+   293→    "scenario.residential.desc": "Häuser, die bisher abgelehnt wurden — Verschattung, Gewicht oder komplexe Dächer können trotzdem einen Pfad haben.",
+   294→    "scenario.multi_unit": "Mehrfamilienhaus",
+   295→    "scenario.multi_unit.desc": "Wohnungen, Apartments, Reihenhäuser. Gemeinschafts-Solar mit nutzerbezogenem Wert.",
+   296→
+   297→    "intel.layers": "250+ Datenschichten",
+   298→    "intel.coverage": "98 % Abdeckung",
+   299→    "intel.scoring": "KI-gestützte Bewertung",
+   300→    "intel.network": "Nationales Partnernetzwerk",
+   301→
+   302→    "process.title": "So wird der Pfad gefunden",
+   303→    "process.locate": "Lokalisieren",
+   304→    "process.locate.desc": "Immobilie finden über Adresse, Firmenname, Website, Telefon, Flurstück oder Koordinaten.",
+   305→    "process.analyze": "Analysieren",
+   306→    "process.analyze.desc": "Kandidatenflächen erkennen — Dach, Nebendach, Parkplatz, Glas, Grundstück — mit Konfidenz.",
+   307→    "process.score": "Bewerten",
+   308→    "process.score.desc": "0–100 Opportunity-Score mit Konfidenz, Note und Routing-Kategorie.",
+   309→    "process.route": "Routen",
+   310→    "process.route.desc": "An den besten regionalen Partner leiten oder zur Expertenprüfung zurückstellen.",
+   311→
+   312→    "convert.eyebrow": "Neue Pfade. Reale Möglichkeiten.",
+   313→    "convert.title": "Gelegenheit sehen. Zuversichtlich planen.",
+   314→    "convert.cta": "Meine 48-Stunden-Pfadprüfung anfordern",
+   315→    "convert.privacy": "Wir respektieren Ihre Privatsphäre. Ihre Daten werden niemals geteilt oder verkauft.",
+   316→
+   317→    "discover.title": "Entdecken Sie Ihren Solar-Pfad",
+   318→    "discover.step.locate": "Lokalisieren",
+   319→    "discover.step.discover": "Details entdecken",
+   320→    "discover.step.analyze": "Flächen analysieren",
+   321→    "discover.step.build": "Szenarien bauen",
+   322→    "discover.step.review": "Prüfen & Senden",
+   323→
+   324→    "discover.locate.inputPlaceholder": "Adresse, Firmenname, Website, Telefon, Flurstück, Koordinaten, Plus-Code oder PLZ eingeben…",
+   325→    "discover.locate.cta": "Immobilie finden",
+   326→    "discover.locate.detecting": "Eingabetyp wird erkannt…",
+   327→    "discover.locate.detected": "Erkannt",
+   328→    "discover.locate.tryExamples": "Beispiele: Friedrichstraße 68, Berlin | Acme GmbH | acme.de | +49 30 12345678 | 10117",
+   329→
+   330→    "discover.discover.title": "Ermittelte Details",
+   331→    "discover.discover.autofillNote": "Automatisch aus öffentlichen Daten ausgefüllt. Bitte prüfen und bei Bedarf korrigieren.",
+   332→    "discover.discover.confidence": "Konfidenz",
+   333→
+   334→    "discover.analyze.title": "Flächen-Kandidaten",
+   335→    "discover.analyze.desc": "Alle erkannten Dach-, Carport-, Glas- und Grundstücksflächen mit Solar-Eignung.",
+   336→    "discover.analyze.totalUsable": "Gesamte Nutzfläche",
+   337→    "discover.analyze.suitability": "Solar-Eignung",
+   338→    "discover.analyze.selected": "Ausgewählt",
+   339→
+   340→    "discover.build.title": "Vorläufige Szenarien",
+   341→    "discover.build.maxProduction": "Max. Produktion",
+   342→    "discover.build.bestRoi": "Bestes ROI",
+   343→    "discover.build.lowCapex": "Niedrige CapEx",
+   344→    "discover.build.resilience": "Resilienz / Speicher",
+   345→    "discover.build.lightweight": "Leichtbau / Flexibel",
+   346→    "discover.build.recommended": "EMPFOHLEN",
+   347→
+   348→    "discover.review.title": "Vorläufige Opportunity-Note",
+   349→    "discover.review.cta": "Meine 48-Stunden-Pfadprüfung anfordern",
+   350→
+   351→    "grade.high": "Hoch",
+   352→    "grade.strong": "Stark",
+   353→    "grade.fair": "Mittel",
+   354→    "grade.low": "Gering",
+   355→    "grade.reviewNeeded": "Prüfung nötig",
+   356→
+   357→    "admin.title": "Routing-Kontrollzentrum",
+   358→    "admin.tagline": "Intelligentes Routing. Stärkere Verbindungen. Mehr Solar.",
+   359→    "admin.totalLeads": "Leads gesamt",
+   360→    "admin.reviewHold": "Zur Prüfung",
+   361→    "admin.autoRouted": "Auto-geroutet",
+   362→    "admin.activePartners": "Aktive Partner",
+   363→    "admin.exportCsv": "CSV exportieren",
+   364→    "admin.recentLeads": "Aktuelle Leads",
+   365→
+   366→    "partner.greeting": "Ihr Partner-Chancenportal ist bereit.",
+   367→    "partner.newLeads": "Neue Leads",
+   368→    "partner.inProgress": "In Bearbeitung",
+   369→    "partner.proposals": "Angebote eingereicht",
+   370→    "partner.won": "Gewonnen",
+   371→    "partner.valueWon": "Gewonnener Wert",
+   372→    "partner.myLeads": "Meine Leads",
+   373→
+   374→    "packet.owner.title": "Vorläufige Solar-Pfad-Prüfung",
+   375→    "packet.partner.title": "Partner-Chancenpaket",
+   376→    "packet.print": "Drucken / Als PDF speichern",
+   377→
+   378→    "disclaimer.short": "Vorläufige KI-gestützte Ergebnisse basieren auf öffentlichen Daten, sind konfidenzbewertet und für die Expertenprüfung vorbereitet. Sie sind keine Ingenieur-, Bau-, Finanz-, Steuer- oder Netzanschluss-Feststellungen.",
+   379→
+   380→    "i18n.detected": "Automatisch erkannt",
+   381→    "i18n.sensitiveDetected": "Regional sensible Inhalte erkannt",
+   382→  },
+   383→
+   384→  "fr-FR": {
+   385→    "brand.name": "DAWNPATH.SOLAR",
+   386→    "brand.tagline": "Intelligence pré-aube. Clarté au premier jour.",
+   387→
+   388→    "nav.solutions": "Solutions",
+   389→    "nav.how": "Comment le chemin est trouvé",
+   390→    "nav.partners": "Partenaires",
+   391→    "nav.insights": "Aperçus",
+   392→    "nav.about": "À propos",
+   393→    "nav.partnerLogin": "Espace Partenaire",
+   394→    "nav.adminLogin": "Admin",
+   395→    "nav.language": "Langue",
+   396→
+   397→    "hero.headline": "Votre propriété pourrait avoir un nouveau chemin solaire",
+   398→    "hero.subtext": "DawnPath utilise l’intelligence des données publiques pour identifier les opportunités solaires sur toits, vitrages, parkings et terrains que le solaire classique n’a pas su servir.",
+   399→    "hero.cta.primary": "Trouver mon chemin solaire",
+   400→    "hero.cta.secondary": "Voir les chemins qualifiants",
+   401→    "hero.trust": "Sécurisé. Confidentiel. Sans engagement. Approuvé par les dévelopleurs et partenaires partout dans le pays.",
+   402→
+   403→    "authority.review": "Revue d’opportunité sous 48 h",
+   404→    "authority.scenarios": "4 scénarios immobiliers",
+   405→    "authority.scan": "Scan à 0 €",
+   406→    "authority.routing": "Routage partenaire régional",
+   407→
+   408→    "scenario.warehouse": "Entrepôt / Logistique / Grand toit",
+   409→    "scenario.warehouse.desc": "Grands toits basse pente, centres de distribution, froid — fort potentiel kW souvent manqué.",
+   410→    "scenario.commercial": "Bâtiment commercial",
+   411→    "scenario.commercial.desc": "Bureau, commerce, institutionnel, mixte. Vitrages, auvents et toitures sous-utilisés reinventés en valeur solaire.",
+   412→    "scenario.residential": "Résidentiel individuel",
+   413→    "scenario.residential.desc": "Maisons refusées auparavant — ombre, poids ou toits complexes peuvent encore avoir un chemin.",
+   414→    "scenario.multi_unit": "Résidentiel collectif",
+   415→    "scenario.multi_unit.desc": "Appartements, condos, maisons en rangée. Solaire en toiture commune avec valeur résidente.",
+   416→
+   417→    "intel.layers": "250+ couches de données",
+   418→    "intel.coverage": "98 % de couverture",
+   419→    "intel.scoring": "Scoring assisté par IA",
+   420→    "intel.network": "Réseau partenaire national",
+   421→
+   422→    "process.title": "Comment le chemin est trouvé",
+   423→    "process.locate": "Localiser",
+   424→    "process.locate.desc": "Trouver la propriété par adresse, raison sociale, site, téléphone, parcelle ou coordonnées.",
+   425→    "process.analyze": "Analyser",
+   426→    "process.analyze.desc": "Détecter les surfaces candidates — toit, toit secondaire, parking, vitrage, terrain — avec confiance.",
+   427→    "process.score": "Noter",
+   428→    "process.score.desc": "Score d’opportunité 0–100 avec confiance, note et catégorie de routage.",
+   429→    "process.route": "Router",
+   430→    "process.route.desc": "Mandater au meilleur partenaire régional ou mettre en revue experte.",
+   431→
+   432→    "convert.eyebrow": "Nouveaux chemins. Possibilités réelles.",
+   433→    "convert.title": "Voir l’opportunité. Planifier en confiance.",
+   434→    "convert.cta": "Demander ma revue de chemin sous 48 h",
+   435→    "convert.privacy": "Nous respectons votre vie privée. Vos informations ne sont jamais partagées ni vendues.",
+   436→
+   437→    "discover.title": "Découvrez votre chemin solaire",
+   438→    "discover.step.locate": "Localiser",
+   439→    "discover.step.discover": "Découvrir les détails",
+   440→    "discover.step.analyze": "Analyser les surfaces",
+   441→    "discover.step.build": "Construire les scénarios",
+   442→    "discover.step.review": "Vérifier & envoyer",
+   443→
+   444→    "discover.locate.inputPlaceholder": "Adresse, raison sociale, site, téléphone, parcelle, coordonnées, plus code ou code postal…",
+   445→    "discover.locate.cta": "Trouver ma propriété",
+   446→    "discover.locate.detecting": "Détection du type d’entrée…",
+   447→    "discover.locate.detected": "Détecté",
+   448→    "discover.locate.tryExamples": "Ex. : 10 rue de Rivoli, Paris | Acme SARL | acme.fr | +33 1 23 45 67 89 | 75001",
+   449→
+   450→    "discover.discover.title": "Détails découverts",
+   451→    "discover.discover.autofillNote": "Pré-rempli à partir de données publiques. Veuillez vérifier et corriger si besoin.",
+   452→    "discover.discover.confidence": "Confiance",
+   453→
+   454→    "discover.analyze.title": "Surfaces candidates",
+   455→    "discover.analyze.desc": "Toutes les surfaces toit, abri, vitrage et terrain identifiées avec éligibilité solaire.",
+   456→    "discover.analyze.totalUsable": "Surface utile totale",
+   457→    "discover.analyze.suitability": "Éligibilité solaire",
+   458→    "discover.analyze.selected": "Sélectionné",
+   459→
+   460→    "discover.build.title": "Scénarios préliminaires",
+   461→    "discover.build.maxProduction": "Production max.",
+   462→    "discover.build.bestRoi": "Meilleur ROI",
+   463→    "discover.build.lowCapex": "CapEx faible",
+   464→    "discover.build.resilience": "Résilience / Stockage",
+   465→    "discover.build.lightweight": "Léger / Flexible",
+   466→    "discover.build.recommended": "RECOMMANDÉ",
+   467→
+   468→    "discover.review.title": "Note d’opportunité préliminaire",
+   469→    "discover.review.cta": "Demander ma revue de chemin sous 48 h",
+   470→
+   471→    "grade.high": "Élevée",
+   472→    "grade.strong": "Forte",
+   473→    "grade.fair": "Moyenne",
+   474→    "grade.low": "Faible",
+   475→    "grade.reviewNeeded": "Revue requise",
+   476→
+   477→    "admin.title": "Centre de contrôle de routage",
+   478→    "admin.tagline": "Routage intelligent. Connexions plus fortes. Plus de solaire.",
+   479→    "admin.totalLeads": "Leads totaux",
+   480→    "admin.reviewHold": "En revue",
+   481→    "admin.autoRouted": "Auto-routés",
+   482→    "admin.activePartners": "Partenaires actifs",
+   483→    "admin.exportCsv": "Exporter CSV",
+   484→    "admin.recentLeads": "Leads récents",
+   485→
+   486→    "partner.greeting": "Votre bureau d’opportunités partenaire est prêt.",
+   487→    "partner.newLeads": "Nouveaux leads",
+   488→    "partner.inProgress": "En cours",
+   489→    "partner.proposals": "Propositions soumises",
+   490→    "partner.won": "Gagnés",
+   491→    "partner.valueWon": "Valeur gagnée",
+   492→    "partner.myLeads": "Mes leads",
+   493→
+   494→    "packet.owner.title": "Revue préliminaire du chemin solaire",
+   495→    "packet.partner.title": "Paquet d’opportunité partenaire",
+   496→    "packet.print": "Imprimer / Enregistrer en PDF",
+   497→
+   498→    "disclaimer.short": "Les résultats préliminaires assistés par IA reposent sur des données publiques, sont notés en confiance et préparés pour revue experte. Ce ne sont pas des déterminations d’ingénierie, de construction, fiscales, financières ou de raccordement.",
+   499→
+   500→    "i18n.detected": "Détecté automatiquement",
+   501→    "i18n.sensitiveDetected": "Contenu régionalement sensible détecté",
+   502→  },
+   503→
+   504→  "ja-JP": {
+   505→    "brand.name": "DAWNPATH.SOLAR",
+   506→    "brand.tagline": "夜明け前の知性。朝日の透明性。",
+   507→
+   508→    "nav.solutions": "ソリューション",
+   509→    "nav.how": "道の見つけ方",
+   510→    "nav.partners": "パートナー",
+   511→    "nav.insights": "インサイト",
+   512→    "nav.about": "概要",
+   513→    "nav.partnerLogin": "パートナーログイン",
+   514→    "nav.adminLogin": "管理",
+   515→    "nav.language": "言語",
+   516→
+   517→    "hero.headline": "あなたの物件に、新しいソーラーへの道があるかもしれません",
+   518→    "hero.subtext": "DawnPath は公開データ支援のサイト・インテリジェンスを用い、屋根・ガラス・駐車場・土地など、従来のソーラーでは対応できなかった場所の可能性を見つけます。",
+   519→    "hero.cta.primary": "私のソーラー道を見つける",
+   520→    "hero.cta.secondary": "適格パスを見る",
+   521→    "hero.trust": "安全・機密・義務なし。全国のデベロッパーとパートナーが信頼。",
+   522→
+   523→    "authority.review": "48時間の機会レビュー",
+   524→    "authority.scenarios": "4つの物件シナリオ",
+   525→    "authority.scan": "0円 事前スキャン",
+   526→    "authority.routing": "地域パートナールーティング",
+   527→
+   528→    "scenario.warehouse": "倉庫 / 物流 / 大屋根",
+   529→    "scenario.warehouse.desc": "広い低勾配屋根、配送センター、冷蔵倉庫 — 住宅業者が見逃す高出力の機会。",
+   530→    "scenario.commercial": "商業ビル",
+   531→    "scenario.commercial.desc": "オフィス、小売、公共、複合用途。ガラス、キャノピー、未使用屋根がソーラー価値に。",
+   532→    "scenario.residential": "戸建て住宅",
+   533→    "scenario.residential.desc": "以前断られた家 — 日よけ、重量、複雑な屋根でも道は残るかもしれません。",
+   534→    "scenario.multi_unit": "集合住宅",
+   535→    "scenario.multi_unit.desc": "マンション、コンド、タウンハウス。共用屋根ソーラーと住戸価値。",
+   536→
+   537→    "intel.layers": "250以上のデータ層",
+   538→    "intel.coverage": "98％ カバレッジ",
+   539→    "intel.scoring": "AI支援スコアリング",
+   540→    "intel.network": "全国パートナーネットワーク",
+   541→
+   542→    "process.title": "道の見つけ方",
+   543→    "process.locate": "特定",
+   544→    "process.locate.desc": "住所、社名、Webサイト、電話、地番、座標で物件を検索。",
+   545→    "process.analyze": "分析",
+   546→    "process.analyze.desc": "候補面を検出 — 屋根、副屋根、駐車場、ガラス、土地 — 信頼度ラベル付き。",
+   547→    "process.score": "評価",
+   548→    "process.score.desc": "0〜100の機会スコア、信頼度、評価、ルートカテゴリを算出。",
+   549→    "process.route": "ルーティング",
+   550→    "process.route.desc": "最適な地域パートナーへ割当、または専門レビューに保留。",
+   551→
+   552→    "convert.eyebrow": "新しい道。現実の可能性。",
+   553→    "convert.title": "機会を見る。確信をもって計画する。",
+   554→    "convert.cta": "48時間パスレビューを依頼",
+   555→    "convert.privacy": "プライバシーを尊重します。情報は共有・販売されません。",
+   556→
+   557→    "discover.title": "あなたのソーラー道を発見",
+   558→    "discover.step.locate": "特定",
+   559→    "discover.step.discover": "詳細を発見",
+   560→    "discover.step.analyze": "面を分析",
+   561→    "discover.step.build": "シナリオ構築",
+   562→    "discover.step.review": "確認・送信",
+   563→
+   564→    "discover.locate.inputPlaceholder": "住所、社名、Webサイト、電話、地番、座標、プラスコード、郵便番号を入力…",
+   565→    "discover.locate.cta": "物件を見つける",
+   566→    "discover.locate.detecting": "入力タイプを検出中…",
+   567→    "discover.locate.detected": "検出",
+   568→    "discover.locate.tryExamples": "例：東京都千代田区1-2-3 | Acme合同会社 | acme.co.jp | +81 3-1234-5678 | 100-0001",
+   569→
+   570→    "discover.discover.title": "発見された詳細",
+   571→    "discover.discover.autofillNote": "公開データで自動入力されました。誤りがあればご確認・編集ください。",
+   572→    "discover.discover.confidence": "信頼度",
+   573→
+   574→    "discover.analyze.title": "面の候補",
+   575→    "discover.analyze.desc": "特定された屋根、カーポート、ガラス、土地のすべての面と適性。",
+   576→    "discover.analyze.totalUsable": "利用可能面積の合計",
+   577→    "discover.analyze.suitability": "ソーラー適性",
+   578→    "discover.analyze.selected": "選択中",
+   579→
+   580→    "discover.build.title": "暫定シナリオ",
+   581→    "discover.build.maxProduction": "最大発電",
+   582→    "discover.build.bestRoi": "最高ROI",
+   583→    "discover.build.lowCapex": "低CapEx",
+   584→    "discover.build.resilience": "レジリエンス / 蓄電",
+   585→    "discover.build.lightweight": "軽量 / 柔軟",
+   586→    "discover.build.recommended": "推奨",
+   587→
+   588→    "discover.review.title": "暫定機会評価",
+   589→    "discover.review.cta": "48時間パスレビューを依頼",
+   590→
+   591→    "grade.high": "高",
+   592→    "grade.strong": "強",
+   593→    "grade.fair": "中",
+   594→    "grade.low": "低",
+   595→    "grade.reviewNeeded": "レビュー必要",
+   596→
+   597→    "admin.title": "ルート管制センター",
+   598→    "admin.tagline": "インテリジェント・ルーティング。より強い接続。より多くのソーラー。",
+   599→    "admin.totalLeads": "リード総数",
+   600→    "admin.reviewHold": "レビュー保留",
+   601→    "admin.autoRouted": "自動ルート済",
+   602→    "admin.activePartners": "アクティブパートナー",
+   603→    "admin.exportCsv": "CSV書き出し",
+   604→    "admin.recentLeads": "最近のリード",
+   605→
+   606→    "partner.greeting": "パートナー機会デスクの準備ができました。",
+   607→    "partner.newLeads": "新規リード",
+   608→    "partner.inProgress": "進行中",
+   609→    "partner.proposals": "提出済み提案",
+   610→    "partner.won": "受注",
+   611→    "partner.valueWon": "受注価値",
+   612→    "partner.myLeads": "私のリード",
+   613→
+   614→    "packet.owner.title": "暫定ソーラー道レビュー",
+   615→    "packet.partner.title": "パートナー機会パケット",
+   616→    "packet.print": "印刷 / PDF保存",
+   617→
+   618→    "disclaimer.short": "暫定のAI支援結果は公開データに基づき、信頼度が評価され、専門レビュー用に準備されます。工学・建設・財務・税務・系統接続の判断ではありません。",
+   619→
+   620→    "i18n.detected": "自動検出",
+   621→    "i18n.sensitiveDetected": "地域的に機微なコンテンツを検出",
+   622→  },
+   623→};
+   624→
+   625→export function t(locale: Locale, key: string): string {
+   626→  return MESSAGES[locale]?.[key] ?? MESSAGES["en-US"][key] ?? key;
+   627→}
+   628→
